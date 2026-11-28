@@ -41,10 +41,11 @@ import argparse
 import csv
 import io
 import json
+import os
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # ---------------------------------------------------------------- constantes
@@ -58,6 +59,14 @@ SOURCES = [
 SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_FILE = SCRIPT_DIR / "data.json"
 HTML_FILE = SCRIPT_DIR / "index.html"
+ANALYSIS_FILE = SCRIPT_DIR / "analysis.json"
+
+# Analyse automatique (API Mistral) : la clé est fournie par la variable
+# d'environnement MISTRAL_API_KEY (GitHub Actions secret, jamais dans la page).
+MISTRAL_API_URL = "https://api.mistral.ai/v1/chat/completions"
+MISTRAL_MODEL = "mistral-small-latest"
+ANALYSIS_DAYS = 120          # fenêtre de données envoyées au modèle
+ANALYSIS_MAX_CHARS = 12000   # garde-fou sur la taille du contexte envoyé
 
 # Marqueurs du bloc de données embarquées dans index.html (voir ce fichier) :
 # « /* __DATA__ */ ... /* __END_DATA__ */ » (utilisés par inject_into_html()).
@@ -161,6 +170,77 @@ def build_dataset(polls: list[dict]) -> dict:
     }
 
 
+# ------------------------------------------------------------------ analyse (API Mistral)
+
+def _resume_pour_analyse(polls: list[dict]) -> str:
+    """Construit un résumé compact des sondages pour le contexte du modèle."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=ANALYSIS_DAYS)).strftime("%Y-%m-%d")
+    lignes: list[str] = []
+    for poll in polls:                      # polls : triés du plus récent au plus ancien
+        if poll["date"] < cutoff:
+            break
+        scores = ", ".join(
+            f"{candidat} {score:g}%" for candidat, _, score in poll["scores"][:8])
+        hypothese = "principale" if poll.get("principale") else f"variante {poll.get('configuration')}"
+        lignes.append(f"{poll['institut']} (terrain jusqu'au {poll['date']}, "
+                      f"n={poll['n'] if poll['n'] else '?'}, {hypothese}) : {scores}")
+        if sum(len(l) for l in lignes) > ANALYSIS_MAX_CHARS:
+            break
+    return "\n".join(lignes)
+
+
+PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Voici les intentions de vote au
+premier tour de l'élection présidentielle française de 2027 (sondages des derniers mois,
+toutes hypothèses testées). Rédige en français une analyse d'environ 200 mots, grand public,
+sans jargon : tendances de fond, mouvements récents notables, divergences entre instituts ou
+entre hypothèses, points de vigilance (méthode des quotas, marge d'erreur, candidats non testés).
+Ne conclus pas sur un vainqueur : le scrutin est loin. Termine par un rappel bref qu'un sondage
+n'est pas une prédiction. Réponds uniquement avec le texte de l'analyse, en 2 ou 3 paragraphes
+courts séparés par des sauts de ligne.
+
+Données :
+{donnees}"""
+
+
+def generer_analyse(polls: list[dict]) -> dict | None:
+    """Demande une analyse à l'API Mistral ; retourne None si clé absente ou échec."""
+    api_key = os.environ.get("MISTRAL_API_KEY")
+    if not api_key:
+        log("! MISTRAL_API_KEY absente : analyse automatique ignorée")
+        return None
+
+    prompt = PROMPT_ANALYSE.format(donnees=_resume_pour_analyse(polls))
+    request = urllib.request.Request(
+        MISTRAL_API_URL,
+        data=json.dumps({
+            "model": MISTRAL_MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.4,
+        }).encode("utf-8"),
+        headers={"Authorization": f"Bearer {api_key}",
+                 "Content-Type": "application/json", **HTTP_HEADERS},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
+            contenu = json.load(response)["choices"][0]["message"]["content"].strip()
+    except Exception as exc:  # noqa: BLE001 — un échec d'analyse ne doit pas bloquer les données
+        log(f"! échec de l'analyse Mistral : {exc}")
+        return None
+
+    return {
+        "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "model": MISTRAL_MODEL,
+        "analysis": contenu,
+    }
+
+
+def write_analysis_json(analysis: dict) -> None:
+    payload = json.dumps(analysis, ensure_ascii=False)
+    tmp = ANALYSIS_FILE.with_suffix(".json.tmp")
+    tmp.write_text(payload, encoding="utf-8")
+    tmp.replace(ANALYSIS_FILE)
+
+
 # ------------------------------------------------------------------ publication
 
 def write_data_json(dataset: dict) -> None:
@@ -198,7 +278,7 @@ def inject_into_html(dataset: dict) -> bool:
 
 # ------------------------------------------------------------------ orchestration
 
-def refresh(inject: bool) -> bool:
+def refresh(inject: bool, skip_analysis: bool = False) -> bool:
     log("Téléchargement des sondages…")
     try:
         csv_text = download_csv()
@@ -213,11 +293,17 @@ def refresh(inject: bool) -> bool:
 
     write_data_json(dataset)
     last = polls[0]
-    log(f"OK — {len(polls)} sondages enregistrés dans {DATA_FILE.name} "
+    log(f"OK — {len(polls)} hypothèses enregistrées dans {DATA_FILE.name} "
         f"(plus récent : {last['institut']}, terrain jusqu'au {last['date']})")
 
     if inject and inject_into_html(dataset):
         log(f"données réinjectées dans {HTML_FILE.name}")
+
+    if not skip_analysis:
+        analysis = generer_analyse(polls)
+        if analysis:
+            write_analysis_json(analysis)
+            log("analyse automatique publiée dans analysis.json")
     return True
 
 
@@ -231,14 +317,16 @@ def main() -> None:
                         help="intervalle entre deux mises à jour, en jours (défaut : 7)")
     parser.add_argument("--inject", action="store_true",
                         help="réinjecter aussi les données dans index.html (mode file://)")
+    parser.add_argument("--no-analysis", action="store_true",
+                        help="ne pas appeler l'API Mistral (pas d'analyse automatique)")
     args = parser.parse_args()
 
     if not args.loop:
-        sys.exit(0 if refresh(inject=args.inject) else 1)
+        sys.exit(0 if refresh(inject=args.inject, skip_analysis=args.no_analysis) else 1)
 
     interval_s = max(1.0, args.interval_days) * 86400.0
     while True:
-        refresh(inject=args.inject)   # les erreurs sont journalisées, on retentera
+        refresh(inject=args.inject, skip_analysis=args.no_analysis)   # erreurs journalisées, on retentera
         log(f"prochaine mise à jour dans {args.interval_days:g} jour(s)")
         time.sleep(interval_s)
 
