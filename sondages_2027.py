@@ -335,14 +335,13 @@ def _faits_verifies(polls: list[dict]) -> str:
 
 
 PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analyse en français,
-grand public, d'environ 200 mots, à partir EXCLUSIVEMENT des données ci-dessous.
+grand public, d'environ 500 mots, à partir EXCLUSIVEMENT des données ci-dessous.
 
 Règles impératives :
-- L'analyse porte sur les TENDANCES LOESS (courbes lissées) complétés les scores bruts, qui
-  fluctuent d'un sondage à l'autre. 
+- L'analyse porte sur les tendances (tendances LOESS) qui sont considérés comme des faits vérifiés.
 - Les « faits vérifiés » (valeurs de tendance, évolutions
   sur 30, 60 et 90 jours, divergences entre hypothèses) ont été calculés automatiquement
-  avec exactement la même méthode que le graphique : ils sont exacts et non négociables.
+  avec exactement la même méthode que le graphique : ils sont exacts et non négociables. 
   Reproduis leurs valeurs et leur ordre de classement à l'identique, sans jamais en inventer.
 - N'invente aucun pourcentage, variation ou classement qui soit absent de ces faits.
 - Les données brutes sont fournies pour le contexte (nombre de sondages, instituts,
