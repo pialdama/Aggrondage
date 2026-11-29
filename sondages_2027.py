@@ -338,12 +338,13 @@ PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analys
 grand public, d'environ 200 mots, à partir EXCLUSIVEMENT des données ci-dessous.
 
 Règles impératives :
-- L'analyse porte sur les TENDANCES LOESS (courbes lissées), pas sur les scores bruts qui
-  fluctuent d'un sondage à l'autre. Les « faits vérifiés » (valeurs de tendance, évolutions
+- L'analyse porte sur les TENDANCES LOESS (courbes lissées) complétés les scores bruts, qui
+  fluctuent d'un sondage à l'autre. 
+- Les « faits vérifiés » (valeurs de tendance, évolutions
   sur 30, 60 et 90 jours, divergences entre hypothèses) ont été calculés automatiquement
   avec exactement la même méthode que le graphique : ils sont exacts et non négociables.
   Reproduis leurs valeurs et leur ordre de classement à l'identique, sans jamais en inventer.
-- N'écrive aucun pourcentage, variation ou classement absent de ces faits.
+- N'invente aucun pourcentage, variation ou classement qui soit absent de ces faits.
 - Les données brutes sont fournies pour le contexte (nombre de sondages, instituts,
   échantillons, variantes) ; ne cite pas leurs scores comme s'il s'agissait de tendances.
 - Structure : 2 ou 3 paragraphes courts, sans jargon ; qui monte, qui baisse, qui tient,
@@ -353,9 +354,9 @@ Règles impératives :
   brièvement comme candidat récemment apparu, mais ne présente JAMAIS l'absence
   d'évolution calculable comme une « stabilité remarquable » ou une constance : ce n'est
   qu'un manque d'historique.
-- Centre l'analyse sur les candidats qui ont une évolution notable ; ne consacre pas un
+- Centre l'analyse sur les candidats qui ont un historique important (au moins 30 jours de tendance) ou qui ont une évolution notable ; ne consacre pas un
   paragraphe à un candidat sans mouvement.
-- Réponds uniquement avec le texte de l'analyse.
+- Verifie ton analyse en la confrontant à celle de la presse nationale francaise.
 
 Faits vérifiés (tendances LOESS) :
 {faits}
