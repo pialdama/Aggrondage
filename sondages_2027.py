@@ -64,7 +64,7 @@ ANALYSIS_FILE = SCRIPT_DIR / "analysis.json"
 # Analyse automatique (API Mistral) : la clé est fournie par la variable
 # d'environnement MISTRAL_API_KEY (GitHub Actions secret, jamais dans la page).
 MISTRAL_API_URL = "https://api.mistral.ai/v1/chat/completions"
-MISTRAL_MODEL = "mistral-small-latest"
+MISTRAL_MODEL = "mistral-medium-latest"
 ANALYSIS_DAYS = 120          # fenêtre de données envoyées au modèle
 ANALYSIS_MAX_CHARS = 12000   # garde-fou sur la taille du contexte envoyé
 
@@ -270,11 +270,12 @@ def _faits_verifies(polls: list[dict]) -> str:
     au modèle comme données certaines, ordre et valeurs non négociables."""
     # candidats retenus comme sur la page : dernier score publié > 4 %
     # ET testé dans les 45 derniers jours
-    dernier, dt, scores_par = {}, {}, {}
+    dernier, dt, scores_par, premier = {}, {}, {}, {}
     for poll in polls:
         for nom, _, score in poll["scores"]:
             dernier[nom] = score
             dt[nom] = poll["date"]
+            premier.setdefault(nom, poll["date"])   # polls triés du plus récent au plus ancien
             scores_par.setdefault(nom, []).append((poll["date"], score, poll.get("n")))
     if not dernier:
         return "Aucune donnée."
@@ -286,21 +287,35 @@ def _faits_verifies(polls: list[dict]) -> str:
 
     ns = sorted(p["n"] for p in polls if p["n"])
     med = ns[len(ns) // 2] if ns else 1
-    t0, t1 = en_jours(min(dt.values())), 0
+    t1 = 0   # date de référence (le jour le plus récent), le passé en négatif
 
-    lignes = [f"Tendance LOESS (fenêtre 50 %, degré 1, pondérée par n) évaluée au {fin} :"]
+    lignes = [f"Tendance LOESS (fenêtre 50 %, degré 1, pondérée par n) évaluée au {fin}."]
     rows = []
     for nom in retenus:
         pts = [(en_jours(d), s, (n or med) / med) for d, s, n in scores_par[nom]]
+        if len(pts) < 6:            # historique trop court : tendance peu significative
+            continue
         gx, gy = _loess(pts)
         actuel = _evaluer_tendance(gx, gy, t1)
+        debut_obs = gx[0]
+        # évolution : seulement sur les fenêtres réellement couvertes par les
+        # observations du candidat (sinon le bord de grille « prolonge à plat »)
         deltas = []
         for jours in (30, 60, 90):
-            avant = _evaluer_tendance(gx, gy, t1 - jours)
-            deltas.append(f"{'+' if actuel - avant >= 0 else ''}{actuel - avant:.1f} / {jours} j")
-        rows.append((actuel, f"  {nom} : {actuel:.1f} %  ({', '.join(deltas)})"))
+            if debut_obs <= t1 - jours:
+                avant = _evaluer_tendance(gx, gy, t1 - jours)
+                d = actuel - avant
+                deltas.append(f"{'+' if d >= 0 else ''}{d:.1f} pt en {jours} j")
+        if deltas:
+            rows.append((actuel, f"  {nom} : tendance {actuel:.1f} %, "
+                                 f"{' ; '.join(deltas)} (sondé depuis le {premier})"))
+        else:
+            rows.append((actuel, f"  {nom} : tendance {actuel:.1f} %, historique trop court "
+                                 f"(sondé depuis le {premier}, pas d'évolution évaluable)"))
     for _, ligne in sorted(rows, reverse=True):
         lignes.append(ligne)
+    if not rows:
+        return "Aucun candidat n'a un historique suffisant pour une analyse de tendance."
 
     # divergence entre hypothèses à la date la plus récente (écart max-min)
     dmax = max(p["date"] for p in polls)
@@ -334,6 +349,12 @@ Règles impératives :
 - Structure : 2 ou 3 paragraphes courts, sans jargon ; qui monte, qui baisse, qui tient,
   selon les tendances ; signale les divergences entre hypothèses ; ne conclus pas sur un
   vainqueur ; termine par un rappel bref qu'un sondage n'est pas une prédiction.
+- Un candidat testé seulement récemment a un « historique trop court » : mentionne-le
+  brièvement comme candidat récemment apparu, mais ne présente JAMAIS l'absence
+  d'évolution calculable comme une « stabilité remarquable » ou une constance : ce n'est
+  qu'un manque d'historique.
+- Centre l'analyse sur les candidats qui ont une évolution notable ; ne consacre pas un
+  paragraphe à un candidat sans mouvement.
 - Réponds uniquement avec le texte de l'analyse.
 
 Faits vérifiés (tendances LOESS) :
