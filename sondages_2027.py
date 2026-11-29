@@ -189,16 +189,157 @@ def _resume_pour_analyse(polls: list[dict]) -> str:
     return "\n".join(lignes)
 
 
-PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Voici les intentions de vote au
-premier tour de l'élection présidentielle française de 2027 (sondages des derniers mois,
-toutes hypothèses testées). Rédige en français une analyse d'environ 200 mots, grand public,
-sans jargon : tendances de fond, mouvements récents notables, divergences entre instituts ou
-entre hypothèses, points de vigilance (méthode des quotas, marge d'erreur, candidats non testés).
-Ne conclus pas sur un vainqueur : le scrutin est loin. Termine par un rappel bref qu'un sondage
-n'est pas une prédiction. Réponds uniquement avec le texte de l'analyse, en 2 ou 3 paragraphes
-courts séparés par des sauts de ligne.
+def _loess(pts, frac=0.5, deg=1, grille=120):
+    """Régression locale pondérée (même algorithme que la page : noyau tricube,
+    polynôme local de degré `deg`, fenêtre de `frac` des points).
 
-Données :
+    pts : liste de (x, y, w) où x est en jours (ordre croissant), w le poids
+    de fiabilité (∝ taille d'échantillon). Retourne deux listes (xs, ys) :
+    la tendance évaluée sur une grille régulière.
+    """
+    if len(pts) < 2:
+        return [p[0] for p in pts], [p[1] for p in pts]
+    pts = sorted(pts)
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    ws = [p[2] for p in pts]
+    n = len(pts)
+    m = max(deg + 1, round(n * min(max(frac, 0.05), 1)))
+
+    def resoudre(M, taille):
+        for col in range(taille):
+            piv = max(range(col, taille), key=lambda r: abs(M[r][col]))
+            if abs(M[piv][col]) < 1e-12:
+                return None
+            M[col], M[piv] = M[piv], M[col]
+            for r in range(col + 1, taille):
+                f = M[r][col] / M[col][col]
+                for k in range(col, taille + 1):
+                    M[r][k] -= f * M[col][k]
+        c = [0.0] * taille
+        for r in range(taille - 1, -1, -1):
+            s = M[r][taille] - sum(M[r][k] * c[k] for k in range(r + 1, taille))
+            c[r] = s / M[r][r]
+        return c
+
+    gx, gy = [], []
+    for g in range(grille + 1):
+        x0 = xs[0] + (xs[-1] - xs[0]) * g / grille
+        idx = sorted(range(n), key=lambda i: abs(xs[i] - x0))[:m]
+        dmax = abs(xs[idx[-1]] - x0) or 1e-9
+        S = [0.0] * (2 * deg + 1)
+        T = [0.0] * (deg + 1)
+        for i in idx:
+            u = abs(xs[i] - x0) / dmax
+            w = (1 - u ** 3) ** 3 * ws[i] if u < 1 else 0.0
+            q = (xs[i] - x0) / dmax
+            qp = 1.0
+            for k in range(2 * deg + 1):
+                S[k] += w * qp
+                if k <= deg:
+                    T[k] += w * qp * ys[i]
+                qp *= q
+        if deg == 0:
+            y = T[0] / S[0] if S[0] else ys[idx[0]]
+        else:
+            M = [[S[r + c] for c in range(deg + 1)] + [T[r]] for r in range(deg + 1)]
+            sol = resoudre(M, deg + 1)
+            y = sol[0] if sol else (T[0] / S[0] if S[0] else ys[idx[0]])
+        gx.append(x0)
+        gy.append(max(0.0, y))
+    return gx, gy
+
+
+def _evaluer_tendance(gx, gy, x):
+    """Valeur de la tendance à la date x (interpolation linéaire sur la grille)."""
+    if x <= gx[0]:
+        return gy[0]
+    if x >= gx[-1]:
+        return gy[-1]
+    import bisect
+    i = bisect.bisect_left(gx, x)
+    if gx[i] == x:
+        return gy[i]
+    t = (x - gx[i - 1]) / (gx[i] - gx[i - 1])
+    return gy[i - 1] + t * (gy[i] - gy[i - 1])
+
+
+def _faits_verifies(polls: list[dict]) -> str:
+    """Tendances LOESS calculées par le script (sans IA), mêmes réglages que la
+    page (fenêtre 50 %, degré 1, pondération ∝ taille d'échantillon). Fournies
+    au modèle comme données certaines, ordre et valeurs non négociables."""
+    # candidats retenus comme sur la page : dernier score publié > 4 %
+    # ET testé dans les 45 derniers jours
+    dernier, dt, scores_par = {}, {}, {}
+    for poll in polls:
+        for nom, _, score in poll["scores"]:
+            dernier[nom] = score
+            dt[nom] = poll["date"]
+            scores_par.setdefault(nom, []).append((poll["date"], score, poll.get("n")))
+    if not dernier:
+        return "Aucune donnée."
+    fin = max(dt.values())
+    from datetime import date as _date
+    def en_jours(d): return (_date.fromisoformat(d) - _date.fromisoformat(fin)).days
+    retenus = [n for n in dernier
+               if dernier[n] > 4 and (date_fin_j := en_jours(dt[n])) >= -45]
+
+    ns = sorted(p["n"] for p in polls if p["n"])
+    med = ns[len(ns) // 2] if ns else 1
+    t0, t1 = en_jours(min(dt.values())), 0
+
+    lignes = [f"Tendance LOESS (fenêtre 50 %, degré 1, pondérée par n) évaluée au {fin} :"]
+    rows = []
+    for nom in retenus:
+        pts = [(en_jours(d), s, (n or med) / med) for d, s, n in scores_par[nom]]
+        gx, gy = _loess(pts)
+        actuel = _evaluer_tendance(gx, gy, t1)
+        deltas = []
+        for jours in (30, 60, 90):
+            avant = _evaluer_tendance(gx, gy, t1 - jours)
+            deltas.append(f"{'+' if actuel - avant >= 0 else ''}{actuel - avant:.1f} / {jours} j")
+        rows.append((actuel, f"  {nom} : {actuel:.1f} %  ({', '.join(deltas)})"))
+    for _, ligne in sorted(rows, reverse=True):
+        lignes.append(ligne)
+
+    # divergence entre hypothèses à la date la plus récente (écart max-min)
+    dmax = max(p["date"] for p in polls)
+    fourchettes = {}
+    for p in polls:
+        if p["date"] == dmax:
+            for nom, _, score in p["scores"]:
+                if nom in retenus:
+                    lo, hi = fourchettes.get(nom, (score, score))
+                    fourchettes[nom] = (min(lo, score), max(hi, score))
+    grandes = [(nom, hi - lo) for nom, (lo, hi) in fourchettes.items() if hi - lo >= 2]
+    if grandes:
+        grandes.sort(key=lambda e: -e[1])
+        lignes.append("Divergences entre hypothèses à cette même date (écart max-min) :")
+        lignes += [f"  {nom} : {ecart:g} points" for nom, ecart in grandes]
+    return "\n".join(lignes)
+
+
+PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analyse en français,
+grand public, d'environ 200 mots, à partir EXCLUSIVEMENT des données ci-dessous.
+
+Règles impératives :
+- L'analyse porte sur les TENDANCES LOESS (courbes lissées), pas sur les scores bruts qui
+  fluctuent d'un sondage à l'autre. Les « faits vérifiés » (valeurs de tendance, évolutions
+  sur 30, 60 et 90 jours, divergences entre hypothèses) ont été calculés automatiquement
+  avec exactement la même méthode que le graphique : ils sont exacts et non négociables.
+  Reproduis leurs valeurs et leur ordre de classement à l'identique, sans jamais en inventer.
+- N'écrive aucun pourcentage, variation ou classement absent de ces faits.
+- Les données brutes sont fournies pour le contexte (nombre de sondages, instituts,
+  échantillons, variantes) ; ne cite pas leurs scores comme s'il s'agissait de tendances.
+- Structure : 2 ou 3 paragraphes courts, sans jargon ; qui monte, qui baisse, qui tient,
+  selon les tendances ; signale les divergences entre hypothèses ; ne conclus pas sur un
+  vainqueur ; termine par un rappel bref qu'un sondage n'est pas une prédiction.
+- Réponds uniquement avec le texte de l'analyse.
+
+Faits vérifiés (tendances LOESS) :
+{faits}
+
+Données brutes (contexte) :
 {donnees}"""
 
 
@@ -209,13 +350,14 @@ def generer_analyse(polls: list[dict]) -> dict | None:
         log("! MISTRAL_API_KEY absente : analyse automatique ignorée")
         return None
 
-    prompt = PROMPT_ANALYSE.format(donnees=_resume_pour_analyse(polls))
+    prompt = PROMPT_ANALYSE.format(faits=_faits_verifies(polls),
+                                   donnees=_resume_pour_analyse(polls))
     request = urllib.request.Request(
         MISTRAL_API_URL,
         data=json.dumps({
             "model": MISTRAL_MODEL,
             "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.4,
+            "temperature": 0.2,
         }).encode("utf-8"),
         headers={"Authorization": f"Bearer {api_key}",
                  "Content-Type": "application/json", **HTTP_HEADERS},
