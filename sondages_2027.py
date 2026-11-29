@@ -221,13 +221,13 @@ def _faits_verifies(polls: list[dict]) -> str:
 
 
 PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analyse en français,
-grand public, d'environ 200 mots, à partir EXCLUSIVEMENT des données ci-dessous.
+grand public, d'environ 1000 mots, à partir EXCLUSIVEMENT des données ci-dessous.
 
 Règles impératives :
 - Les « faits vérifiés » (classement, pourcentages, évolutions) ont été calculés automatiquement
   à partir des données : ils sont exacts et non négociables. Reproduis leurs chiffres et leur
   ordre à l'identique, sans jamais les réinterpréter ni en inventer d'autres.
-- N'écrive aucun pourcentage ni classement absent de ces faits ou des données brutes.
+- N'écris aucun pourcentage ni classement absent de ces faits ou des données brutes.
 - Les données brutes contiennent plusieurs hypothèses d'un même sondage : ne les compare
   qu'en le signalant explicitement (variantes, listes de candidats différentes).
 - Tendances de fond, mouvements récents, divergences entre instituts : 2 ou 3 paragraphes
