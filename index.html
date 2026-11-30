@@ -221,7 +221,7 @@ const FALLBACK_DATA = {"updated":"2026-11-27T16:02:33+00:00","nb_polls":251,"lic
 const FALLBACK_ANALYSIS = {
   "updated": "2026-11-27T16:10:00+00:00",
   "model": "mistral-small-latest (exemple)",
-  "analysis": "Sur les derniers mois, la hiérarchie du premier tour semble stable : Marine Le Pen vire régulièrement entre 31 et 35 % d'intentions de vote, devant Jean-Luc Mélenchon (16 à 19 %). La nouveauté marquante de l'automne est la montée en puissance de David Lisnard, testé depuis septembre et qui pointe désormais autour de 10 à 12 % selon les hypothèses, au détriment d'Édouard Philippe et de Gabriel Attal, dont les scores baissent nettement quand il est présent dans la liste des candidats. Raphaël Glucksmann demeure une quatrième force solide entre 9 et 12 %.\n\nLes hypothèses secondaires montrent surtout la sensibilité des mesures à la liste de candidats testée : le baromètre YouGov du 17 novembre donne par exemple 40 % à Le Pen dans une configuration resserrée, contre 32 % dans l'hypothèse principale. Ces écarts, de l'ordre de 2 à 8 points, rappellent qu'un score publié dépend autant de l'hypothèse testée que de l'opinion mesurée. La dispersion entre instituts reste par ailleurs du même ordre que la marge d'erreur annoncée (± 2 à 3 points).\n\nÀ plus d'un an du scrutin, avec des candidatures encore largement indécises et une méthode des quotas qui fragilise les intervalles de confiance, ces chiffres se lisent comme des photographies comparables, non comme des prédictions : aucun institut ne mesure aujourd'hui une dynamique assez nette pour être considérée comme installée."
+  "analysis": "Pas d'analyse disponible."
 };
 
 /* ---------------- configuration visuelle ---------------- */
@@ -266,8 +266,8 @@ const PALETTE = ["#5e548e","#885a5a","#3e7d8e","#8c7a32","#7b4f63","#4f6d46","#9
    publié dépasse ce seuil, et qui ont été testés récemment, sont affichés
    par défaut dans le graphique. La légende permet toujours de cocher ou
    décocher à la main. */
-const SEUIL_AUTO = 4;
-const RECENCE_JOURS = 45;   /* plus testé depuis 45 jours : plus affiché par défaut */
+const SEUIL_AUTO = 7.5;
+const RECENCE_JOURS = 15;   /* plus testé depuis 45 jours : plus affiché par défaut */
 
 /* Noms courts pour les étiquettes sur le graphique */
 const COURT = {
