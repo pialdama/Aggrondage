@@ -200,9 +200,9 @@ def _faits_verifies(polls: list[dict]) -> str:
     lignes.append("Classement vérifié (ordre strict, du premier au dernier) :")
     lignes += [f"  {i}. {c[0]} ({c[2]:g} %)" for i, c in enumerate(ref["scores"], 1)]
 
-    # évolution sur ~60 jours : comparaison avec l'hypothèse principale la plus
-    # proche d'il y a 60 jours
-    cible = (datetime.fromisoformat(ref["date"]) - timedelta(days=60)).strftime("%Y-%m-%d")
+    # évolution sur ~30 jours : comparaison avec l'hypothèse principale la plus
+    # proche d'il y a 30 jours
+    cible = (datetime.fromisoformat(ref["date"]) - timedelta(days=30)).strftime("%Y-%m-%d")
     ancien = next((p for p in polls if p.get("principale") and p["date"] <= cible), None)
     if ancien:
         lignes.append(f"Comparaison avec {ancien['institut']} (terrain jusqu'au {ancien['date']}) :")
@@ -227,7 +227,6 @@ Règles impératives :
 - Les « faits vérifiés » (classement, pourcentages, évolutions) ont été calculés automatiquement
   à partir des données : ils sont exacts et non négociables. Reproduis leurs chiffres et leur
   ordre à l'identique, sans jamais les réinterpréter ni en inventer d'autres.
-- N'écris aucun pourcentage ni classement absent de ces faits ou des données brutes.
 - Les données brutes contiennent plusieurs hypothèses d'un même sondage : ne les compare
   qu'en le signalant explicitement (variantes, listes de candidats différentes).
 - Tendances de fond, mouvements récents, divergences entre instituts : 2 ou 3 paragraphes
