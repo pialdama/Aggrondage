@@ -801,7 +801,7 @@ async function chargerAnalyse() {
     a = typeof FALLBACK_ANALYSIS !== "undefined" ? FALLBACK_ANALYSIS : null;   /* exemple hors serveur */
   }
   if (!a || !a.analysis) return;
-  document.getElementById("analyse").textContent = a.analysis;
+  document.getElementById("analyse").innerHTML = DOMPurify.sanitize(marked.parse(a.analysis));
   document.getElementById("analyse-meta").innerHTML =
     "générée le <b>" + (a.updated || "").slice(0, 10).split("-").reverse().join("/") +
     "</b> · modèle <b>" + (a.model || "Mistral") + "</b>";
