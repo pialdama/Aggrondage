@@ -221,7 +221,7 @@ def _faits_verifies(polls: list[dict]) -> str:
 
 
 PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analyse en français,
-grand public, d'environ 1000 mots, à partir EXCLUSIVEMENT des données ci-dessous.
+grand public, d'environ 500 mots, à partir EXCLUSIVEMENT des données ci-dessous.
 
 Règles impératives :
 - Les « faits vérifiés » (classement, pourcentages, évolutions) ont été calculés automatiquement
