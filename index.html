@@ -84,7 +84,10 @@
   #tooltip h4 { margin: 6px 0 3px; font-size: 12px; color: var(--ink); font-weight: 600; }
   #tooltip .sep { border-top: 1px solid var(--line); margin: 6px 0; }
   .note { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin: 0 0 20px; }
-  .analyse { font-size: 14px; line-height: 1.65; white-space: pre-line; }
+  .analyse { font-size: 14px; line-height: 1.65; }
+  .analyse p { margin: 0 0 10px; }
+  .analyse h1, .analyse h2, .analyse h3 { font-size: 14px; margin: 12px 0 4px; color: var(--ink); }
+  .analyse ul { margin: 0 0 10px; padding-left: 20px; }
   .analyse + .note { margin-top: 10px; }
   footer { padding-bottom: 34px; font-size: 12px; color: var(--muted); line-height: 1.6; }
   footer a { color: var(--accent); }
@@ -211,6 +214,11 @@
 <footer>
   Un sondage n'est pas une prédiction&#8239;: il photographie une opinion à un instant donné, avec une marge d'erreur de ±&#8239;1 à 3 points selon la taille de l'échantillon. Les résultats doivent être interprétés avec prudence, surtout plus d'un an avant le scrutin (1<sup>er</sup>&#8239;tour&#8239;: 18 avril 2027). Notices détaillées&#8239;: <a href="https://www.commission-des-sondages.fr" target="_blank" rel="noopener">Commission des sondages</a> · Données&#8239;: <a href="https://www.data.gouv.fr/datasets/sondages-dintentions-de-vote-election-presidentielle-2027" target="_blank" rel="noopener">data.gouv.fr</a> — «&#8239;Sondax, d'après Wikipédia&#8239;», CC&nbsp;BY-SA&nbsp;4.0.
 </footer>
+
+<!-- marked (markdown → HTML) et DOMPurify (assainissement) : nécessaires au
+     rendu du bloc « Analyse du jour » ; chargés avant le script principal -->
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
 
 <script>
 /* __DATA__ */
@@ -801,7 +809,13 @@ async function chargerAnalyse() {
     a = typeof FALLBACK_ANALYSIS !== "undefined" ? FALLBACK_ANALYSIS : null;   /* exemple hors serveur */
   }
   if (!a || !a.analysis) return;
-  document.getElementById("analyse").innerHTML = DOMPurify.sanitize(marked.parse(a.analysis));
+  const conteneur = document.getElementById("analyse");
+  try {
+    conteneur.innerHTML = DOMPurify.sanitize(marked.parse(a.analysis));
+  } catch (e) {
+    /* bibliothèques non chargées (réseau) : affichage en texte brut plutôt que rien */
+    conteneur.textContent = a.analysis;
+  }
   document.getElementById("analyse-meta").innerHTML =
     "générée le <b>" + (a.updated || "").slice(0, 10).split("-").reverse().join("/") +
     "</b> · modèle <b>" + (a.model || "Mistral") + "</b>";
