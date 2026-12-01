@@ -64,6 +64,8 @@
   .degres button:hover:not(.actif) { background: #eef1f5; }
   .chartwrap { position: relative; background: var(--card); border: 1px solid var(--line);
                border-radius: 12px; padding: 10px 8px 4px; }
+  .titre-graphique { margin: 0 10px 6px; font-size: 17px; font-weight: 700;
+                     color: #16202e; letter-spacing: .2px; }   /* graphique toujours clair */
   .titre-bloc { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline;
                 justify-content: space-between; margin-bottom: 4px; }
   .titre-bloc h2 { margin: 0; font-size: 16px; }
@@ -100,6 +102,14 @@
     .legende button { font-size: 12px; padding: 2px 7px; }
   }
   .text { fill: var(--muted); }   /* la taille de police vient de la disposition SVG */
+  /* section d'explications déroulante */
+  details.explications { margin: 0 0 16px; background: var(--card);
+                         border: 1px solid var(--line); border-radius: 12px;
+                         padding: 10px 18px; }
+  details.explications summary { cursor: pointer; font-size: 13.5px;
+                                 color: var(--accent); font-weight: 600; }
+  details.explications[open] summary { margin-bottom: 8px; }
+  details.explications .note:last-child { margin-bottom: 4px; }
   /* graphique et bloc moustaches : toujours sur fond clair, même en thème sombre */
   .chartwrap { background: #ffffff; }
   .chartwrap .text, #moustaches .text { fill: #5b6b7f; }
@@ -117,22 +127,28 @@
 </header>
 
 <main>
+  <section class="chartwrap">
+    <h2 class="titre-graphique">Tendance des intentions de vote au premier tour</h2>
+    <svg id="chart" viewBox="0 0 960 540" role="img"
+         aria-label="Intentions de vote au premier tour de la présidentielle 2027, avec tendance LOESS"></svg>
+    <div id="tooltip"></div>
+  </section>
+
   <section class="panel controles">
-    <div class="legende" id="legende"></div>
-    <label class="loess-ctl">Fenêtre LOESS
+    <label class="loess-ctl" title="Part des sondages prise en compte dans chaque lissage local">Lissage
       <input type="range" id="bw" min="0.2" max="0.8" step="0.05" value="0.5">
       <b id="bwv">50&#8239;%</b>
     </label>
-    <label class="loess-ctl">Degré du polynôme
+    <label class="loess-ctl">Type de tendance
       <span class="degres" id="degres">
-        <button type="button" data-deg="0" title="Moyenne pondérée locale">0</button>
-        <button type="button" data-deg="1" class="actif" title="Régression linéaire locale">1</button>
-        <button type="button" data-deg="2" title="Régression quadratique locale">2</button>
+        <button type="button" data-deg="0" title="Moyenne pondérée locale">Moyenne</button>
+        <button type="button" data-deg="1" class="actif" title="Régression linéaire locale">Tendance linéaire</button>
+        <button type="button" data-deg="2" title="Régression quadratique locale">Tendance quadratique</button>
       </span>
     </label>
     <label class="loess-ctl" title="La variance d'un pourcentage estimé varie en 1/n : un sondage à 5 000 répondants pèse 5 fois plus qu'un sondage à 1 000.">
       <input type="checkbox" id="pondere" checked>
-      Pondérer par la taille d'échantillon
+      Pondérer par l'échantillon
     </label>
     <label class="loess-ctl" title="Bande à 95 % autour de la tendance : dispersion pondérée des sondages autour de la courbe LOESS, dans chaque fenêtre.">
       <input type="checkbox" id="ic" checked>
@@ -142,38 +158,11 @@
       <input type="checkbox" id="points">
       Points des sondages
     </label>
+    <div class="legende" id="legende"></div>
   </section>
 
-  <section class="chartwrap">
-    <svg id="chart" viewBox="0 0 960 540" role="img"
-         aria-label="Intentions de vote au premier tour de la présidentielle 2027, avec tendance LOESS"></svg>
-    <div id="tooltip"></div>
-  </section>
-
-  <section class="panel" id="bloc-analyse" style="display:none;">
-    <div class="titre-bloc">
-      <h2>Analyse du jour</h2>
-      <div id="analyse-meta" class="info-sondage"></div>
-    </div>
-    <div id="analyse" class="analyse"></div>
-    <p class="note" style="margin:8px 0 0;">Texte généré automatiquement chaque matin par un modèle d'intelligence artificielle (Mistral) à partir des données affichées ci-dessus. Il peut contenir des erreurs&#8239;: à lire avec recul et toujours en confrontant avec le graphique.</p>
-  </section>
-
-  <section class="panel">
-    <div class="titre-bloc">
-      <h2>Tous les sondages en détail</h2>
-      <div id="info-sondage" class="info-sondage"></div>
-    </div>
-    <svg id="moustaches" viewBox="0 0 960 400" role="img"
-         aria-label="Intervalles de confiance à 95 % des intentions de vote du sondage sélectionné"></svg>
-    <div class="slider-sondage">
-      <input type="range" id="curseur" min="0" max="0" step="1" value="0"
-             aria-label="Choix du sondage, du plus récent au plus ancien">
-      <span id="curseur-libelle" class="libelle-curseur"></span>
-    </div>
-    <p class="note" style="margin:8px 0 0;">Intervalle de confiance à 95&#8239;% calculé par l'approximation normale ±&#8239;1,96·√(p(1−p)/n). La plupart des instituts utilisant la méthode des quotas, cet intervalle n'a pas de justification mathématique stricte&#8239;: à lire comme un ordre de grandeur (±&#8239;1 à 3 points selon la taille de l'échantillon).</p>
-  </section>
-
+  <details class="explications">
+    <summary>Comment lire ces courbes ? (lissage LOESS, options, marges)</summary>
   <p class="note">
     Chaque point est un score publié au 1<sup>er</sup>&#8239;tour, <b>toutes les hypothèses testées confondues</b>&#8239;: quand un institut publie plusieurs listes de candidats pour un même sondage (l'hypothèse principale et ses variantes, par exemple avec ou sans tel candidat), chaque hypothèse apparaît comme un point distinct et l'infobulle les détaille, la principale d'abord. Un candidat non testé dans une hypothèse n'a pas de point pour celle-ci. Dans le bloc du bas, le curseur parcourt chaque hypothèse l'une après l'autre. <b>Seuls les candidats dont le dernier score publié dépasse 4&#8239;% et qui sont encore testés dans les sondages récents sont affichés par défaut</b>&#8239;; les autres (candidatures écartées, non testés depuis longtemps) restent accessibles d'un clic dans la légende.
   </p>
@@ -191,15 +180,15 @@
   </p>
 
   <p class="note">
-    <b>Les deux paramètres à votre disposition</b> contrôlent le compromis entre fidélité aux données et lissage.
+    <b>Les options sous le graphique</b> contrôlent le compromis entre fidélité aux données et lissage.
   </p>
 
   <p class="note">
-    La <b>fenêtre</b> (de 20&#8239;% à 80&#8239;% des sondages) fixe la largeur de la zone prise en compte à chaque date&#8239;: courte, la courbe colle aux sondages et reste nerveuse&#8239;; longue, elle ne garde que la tendance de très long terme et peut « rater » un retournement récent.
+    Le <b>Lissage</b> (curseur, de 20&#8239;% à 80&#8239;% des sondages) fixe la largeur de la zone prise en compte à chaque date&#8239;: courte, la courbe colle aux sondages et reste nerveuse&#8239;; longue, elle ne garde que la tendance de très long terme et peut « rater » un retournement récent.
   </p>
 
   <p class="note">
-    Le <b>degré du polynôme local</b> fixe la forme ajustée dans chaque fenêtre&#8239;: 0 pour une simple moyenne pondérée (le plus lisse), 1 pour une droite (compromis habituel), 2 pour une parabole (plus réactif aux courbures, mais plus instable quand les points sont rares ou épars).
+    Le <b>Type de tendance</b> fixe la forme ajustée dans chaque fenêtre&#8239;: <b>Moyenne</b> pour une simple moyenne pondérée (le plus lisse), <b>Tendance linéaire</b> pour une droite (compromis habituel), <b>Tendance quadratique</b> pour une parabole (plus réactif aux courbures, mais plus instable quand les points sont rares ou épars).
   </p>
 
   <p class="note">
@@ -207,8 +196,33 @@
   </p>
 
   <p class="note">
-    <b>L'intervalle de la tendance</b> (bande colorée autour de chaque courbe) indique la dispersion des sondages autour de la courbe LOESS, fenêtre par fenêtre&#8239;: pour chaque date, on mesure l'écart type pondéré des scores publiés avec la tendance, et la bande s'étend de part et d'autre à ±&#8239;1,96 fois cet écart. Une bande étroite signifie que les instituts se concordent&#8239;; une bande large signale des mesures divergentes (hypothèses de candidats différentes, méthodologies, marges d'erreur). Ce n'est pas l'intervalle de chaque sondage individuel&#8239;: c'est celui de la tendance elle-même. Les <b>points des sondages</b> (scores bruts publiés) sont masqués par défaut pour alléger la lecture&#8239;; cochez «&#8239;Points des sondages&#8239;» pour les afficher.
+    <b>L'intervalle de la tendance</b> (bande colorée autour de chaque courbe) indique la dispersion des sondages autour de la courbe LOESS, fenêtre par fenêtre&#8239;: pour chaque date, on mesure l'écart type pondéré des scores publiés avec la tendance, et la bande s'étend de part et d'autre à ±&#8239;1,96 fois cet écart. Une bande étroite signifie que les instituts se concordent&#8239;; une bande large signale des mesures divergentes (hypothèses de candidats différentes, méthodologies, marges d'erreur). Ce n'est pas l'intervalle de chaque sondage individuel&#8239;: c'est celui de la tendance elle-même. Les <b>points des sondages</b> (scores bruts publiés) sont masqués par défaut pour alléger la lecture&#8239;; cochez l'option «&#8239;Points des sondages&#8239;» pour les afficher. L'option «&#8239;Pondérer par l'échantillon&#8239;» donne plus de poids aux grands échantillons dans le lissage.
   </p>
+  </details>
+
+  <section class="panel">
+    <div class="titre-bloc">
+      <h2>Tous les sondages en détail</h2>
+      <div id="info-sondage" class="info-sondage"></div>
+    </div>
+    <svg id="moustaches" viewBox="0 0 960 400" role="img"
+         aria-label="Intervalles de confiance à 95 % des intentions de vote du sondage sélectionné"></svg>
+    <div class="slider-sondage">
+      <input type="range" id="curseur" min="0" max="0" step="1" value="0"
+             aria-label="Choix du sondage, du plus récent au plus ancien">
+      <span id="curseur-libelle" class="libelle-curseur"></span>
+    </div>
+    <p class="note" style="margin:8px 0 0;">Intervalle de confiance à 95&#8239;% calculé par l'approximation normale ±&#8239;1,96·√(p(1−p)/n). La plupart des instituts utilisant la méthode des quotas, cet intervalle n'a pas de justification mathématique stricte&#8239;: à lire comme un ordre de grandeur (±&#8239;1 à 3 points selon la taille de l'échantillon).</p>
+  </section>
+
+  <section class="panel" id="bloc-analyse" style="display:none;">
+    <div class="titre-bloc">
+      <h2>Analyse du jour</h2>
+      <div id="analyse-meta" class="info-sondage"></div>
+    </div>
+    <div id="analyse" class="analyse"></div>
+    <p class="note" style="margin:8px 0 0;">Texte généré automatiquement chaque matin par un modèle d'intelligence artificielle (Mistral) à partir des données affichées ci-dessus. Il peut contenir des erreurs&#8239;: à lire avec recul et toujours en confrontant avec le graphique.</p>
+  </section>
 </main>
 
 <footer>
