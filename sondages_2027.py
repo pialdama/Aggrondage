@@ -64,7 +64,7 @@ ANALYSIS_FILE = SCRIPT_DIR / "analysis.json"
 # Analyse automatique (API Mistral) : la clé est fournie par la variable
 # d'environnement MISTRAL_API_KEY (GitHub Actions secret, jamais dans la page).
 MISTRAL_API_URL = "https://api.mistral.ai/v1/chat/completions"
-MISTRAL_MODEL = "mistral-medium-latest"
+MISTRAL_MODEL = "mistral-large-latest"
 ANALYSIS_DAYS = 120          # fenêtre de données envoyées au modèle
 ANALYSIS_MAX_CHARS = 12000   # garde-fou sur la taille du contexte envoyé
 
