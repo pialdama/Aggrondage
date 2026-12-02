@@ -75,6 +75,11 @@
   .slider-sondage input { flex: 1; accent-color: var(--accent); }
   .libelle-curseur { font-size: 12.5px; color: var(--muted); white-space: nowrap;
                      font-variant-numeric: tabular-nums; }
+  .btn-curseur { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+                 width: 34px; height: 28px; cursor: pointer; font-size: 14px;
+                 color: var(--ink); line-height: 1; flex: 0 0 auto; }
+  .btn-curseur:hover:not(:disabled) { border-color: var(--muted); }
+  .btn-curseur:disabled { opacity: .35; cursor: default; }
   svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
   #tooltip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line);
              border-radius: 10px; box-shadow: 0 8px 24px var(--ombre);
@@ -192,7 +197,7 @@
   </p>
 
   <p class="note">
-    Les sondages sont <b>pondérés par défaut par la taille de leur échantillon</b> : la variance d'un pourcentage estimé variant en 1/n, les grands échantillons pèsent proportionnellement davantage (le baromètre Ipsos à 13&#8239;060 répondants compte environ 9 fois plus qu'un sondage à 1&#8239;500). Le score affiché en bout de courbe est la <b>valeur lissée au dernier sondage</b> où le candidat a été testé. 
+    En pratique, une fenêtre moyenne et un degré 1 ou 2 donnent une lecture équilibrée&#8239;: testez les réglages pour sentir comment la courbe réagit. Les sondages sont <b>pondérés par la taille de leur échantillon</b> : la variance d'un pourcentage estimé variant en 1/n, les grands échantillons pèsent proportionnellement davantage (le baromètre Ipsos à 13&#8239;060 répondants compte environ 9 fois plus qu'un sondage à 1&#8239;500). Le score affiché en bout de courbe est la <b>valeur lissée au dernier sondage</b> où le candidat a été testé. 
   </p>
 
   <p class="note">
@@ -208,9 +213,9 @@
     <svg id="moustaches" viewBox="0 0 960 400" role="img"
          aria-label="Intervalles de confiance à 95 % des intentions de vote du sondage sélectionné"></svg>
     <div class="slider-sondage">
-      <input type="range" id="curseur" min="0" max="0" step="1" value="0"
-             aria-label="Choix du sondage, du plus récent au plus ancien">
+      <button type="button" id="prec" class="btn-curseur" aria-label="Hypothèse plus récente">←</button>
       <span id="curseur-libelle" class="libelle-curseur"></span>
+      <button type="button" id="suiv" class="btn-curseur" aria-label="Hypothèse plus ancienne">→</button>
     </div>
     <p class="note" style="margin:8px 0 0;">Intervalle de confiance à 95&#8239;% calculé par l'approximation normale ±&#8239;1,96·√(p(1−p)/n). La plupart des instituts utilisant la méthode des quotas, cet intervalle n'a pas de justification mathématique stricte&#8239;: à lire comme un ordre de grandeur (±&#8239;1 à 3 points selon la taille de l'échantillon).</p>
   </section>
@@ -745,6 +750,8 @@ function rendreMoustaches() {
              : "hypothèse " + s.configuration + " (variante)");
   document.getElementById("curseur-libelle").textContent =
     "Hypothèse " + (INDEX_SONDAGE + 1) + " / " + SONDAGES.length;
+  document.getElementById("prec").disabled = INDEX_SONDAGE === 0;
+  document.getElementById("suiv").disabled = INDEX_SONDAGE === SONDAGES.length - 1;
 }
 
 document.getElementById("bw").addEventListener("input", ev => {
@@ -776,9 +783,12 @@ document.getElementById("points").addEventListener("change", ev => {
   rendreGraphe();
 });
 
-document.getElementById("curseur").addEventListener("input", ev => {
-  INDEX_SONDAGE = +ev.target.value;
-  rendreMoustaches();
+/* navigation clic par clic dans le bloc détail : ← plus récent, → plus ancien */
+document.getElementById("prec").addEventListener("click", () => {
+  if (INDEX_SONDAGE > 0) { INDEX_SONDAGE--; rendreMoustaches(); }
+});
+document.getElementById("suiv").addEventListener("click", () => {
+  if (INDEX_SONDAGE < SONDAGES.length - 1) { INDEX_SONDAGE++; rendreMoustaches(); }
 });
 
 /* adaptation au support : le graphique se redessine quand la fenêtre change
@@ -846,10 +856,7 @@ async function chargerAnalyse() {
   rendreLegende();
   rendreGraphe();
   chargerAnalyse();
-  /* curseur du bloc détail : 0 = sondage le plus récent */
-  const curseur = document.getElementById("curseur");
-  curseur.max = SONDAGES.length - 1;
-  curseur.value = 0;
+  /* bloc détail : 0 = hypothèse la plus récente */
   INDEX_SONDAGE = 0;
   rendreMoustaches();
 })();
