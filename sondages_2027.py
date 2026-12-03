@@ -158,7 +158,6 @@ def parse_polls(csv_text: str) -> list[dict]:
     )
     for poll in result:
         poll["scores"].sort(key=lambda s: -s[2])
-    return result
 
 
 def build_dataset(polls: list[dict]) -> dict:
@@ -221,7 +220,10 @@ def _faits_verifies(polls: list[dict]) -> str:
 
 
 PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analyse en français,
-grand public, d'environ 500 mots, à partir EXCLUSIVEMENT des données ci-dessous.
+grand public, d'environ 500 mots, à partir EXCLUSIVEMENT des données ci-dessous, puis tu
+la traduis en anglais. Tu réponds UNIQUEMENT avec un objet JSON valide, sans aucun texte
+autour, de la forme exacte :
+{"fr": "<analyse en français>", "en": "<traduction anglaise>"}
 
 Règles impératives :
 - Les « faits vérifiés » (classement, pourcentages, évolutions) ont été calculés automatiquement
@@ -231,7 +233,10 @@ Règles impératives :
   qu'en le signalant explicitement (variantes, listes de candidats différentes).
 - Tendances de fond, mouvements récents, divergences entre instituts : 2 ou 3 paragraphes
   courts, sans jargon, sans conclure sur un vainqueur, avec en fin un rappel bref qu'un
-  sondage n'est pas une prédiction. Réponds uniquement avec le texte de l'analyse.
+  sondage n'est pas une prédiction.
+- Texte brut dans les deux champs : pas de markdown, pas de titres, pas d'astérisques ni
+  de gras, pas de listes à puces. Sépare les paragraphes par \n\n (échappé dans le JSON).
+- La traduction anglaise doit être fidèle : mêmes faits, mêmes chiffres, même ordre.
 
 Faits vérifiés :
 {faits}
@@ -240,8 +245,25 @@ Données brutes :
 {donnees}"""
 
 
+def _extraire_json(contenu: str) -> dict:
+    """Extrait l'objet {"fr": ..., "en": ...} de la réponse du modèle, en tolérant
+    un éventuel habillage (bloc de code, texte autour)."""
+    contenu = contenu.strip()
+    if contenu.startswith("```"):
+        contenu = contenu.strip("` \n")
+        if contenu.startswith("json"):
+            contenu = contenu[4:].strip()
+    debut, fin = contenu.find("{"), contenu.rfind("}")
+    if debut == -1 or fin <= debut:
+        raise ValueError("pas d'objet JSON dans la réponse")
+    obj = json.loads(contenu[debut:fin + 1])
+    if not isinstance(obj, dict) or "fr" not in obj or "en" not in obj:
+        raise ValueError("clés 'fr'/'en' absentes")
+    return obj
+
+
 def generer_analyse(polls: list[dict]) -> dict | None:
-    """Demande une analyse à l'API Mistral ; retourne None si clé absente ou échec."""
+    """Demande une analyse bilingue (un seul appel) ; None si clé absente ou échec."""
     api_key = os.environ.get("MISTRAL_API_KEY")
     if not api_key:
         log("! MISTRAL_API_KEY absente : analyse automatique ignorée")
@@ -249,27 +271,38 @@ def generer_analyse(polls: list[dict]) -> dict | None:
 
     prompt = PROMPT_ANALYSE.format(faits=_faits_verifies(polls),
                                    donnees=_resume_pour_analyse(polls))
-    request = urllib.request.Request(
-        MISTRAL_API_URL,
-        data=json.dumps({
-            "model": MISTRAL_MODEL,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.2,
-        }).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}",
-                 "Content-Type": "application/json", **HTTP_HEADERS},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
-            contenu = json.load(response)["choices"][0]["message"]["content"].strip()
-    except Exception as exc:  # noqa: BLE001 — un échec d'analyse ne doit pas bloquer les données
-        log(f"! échec de l'analyse Mistral : {exc}")
+    bilingue = None
+    for payload in ({"response_format": {"type": "json_object"}}, {}):
+        # on tente d'abord le mode JSON natif de l'API ; en cas de refus
+        # (modèle ou endpoint sans support), on retente sans ce champ
+        request = urllib.request.Request(
+            MISTRAL_API_URL,
+            data=json.dumps({
+                "model": MISTRAL_MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.2,
+                **payload,
+            }).encode("utf-8"),
+            headers={"Authorization": f"Bearer {api_key}",
+                     "Content-Type": "application/json", **HTTP_HEADERS},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
+                contenu = json.load(response)["choices"][0]["message"]["content"].strip()
+            bilingue = _extraire_json(contenu)
+            if not bilingue.get("fr") or not bilingue.get("en"):
+                raise ValueError("champs vides")
+            break
+        except Exception as exc:  # noqa: BLE001 — un échec d'analyse ne doit pas bloquer les données
+            log(f"! échec de l'analyse Mistral : {exc}")
+    if bilingue is None:
         return None
 
     return {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model": MISTRAL_MODEL,
-        "analysis": contenu,
+        "analysis": bilingue["fr"],
+        "analysis_en": bilingue["en"],
     }
 
 
@@ -292,7 +325,8 @@ def write_data_json(dataset: dict) -> None:
 def inject_into_html(dataset: dict) -> bool:
     """Réécrit le bloc de données embarquées de index.html.
 
-    La page HTML cherche d'abord `data.json` (servi par HTTP) ; sinon elle
+    La page HTML cherche d'abord `data.json`
+ (servi par HTTP) ; sinon elle
     retombe sur ces données embarquées, ce qui la rend consultable directement
     en file:// même sans serveur.
     """
@@ -347,7 +381,8 @@ def refresh(inject: bool, skip_analysis: bool = False) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
+  
+  parser = argparse.ArgumentParser(
         description="Télécharge les sondages de la présidentielle 2027 et publie data.json."
     )
     parser.add_argument("--loop", action="store_true",
