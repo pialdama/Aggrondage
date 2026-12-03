@@ -160,7 +160,7 @@
       <input type="checkbox" id="ic" checked>
       Trend interval
     </label>
-    <label class="loess-ctl" title="Afficher les scores publiés de chaque sondage (petits points).">
+    <label class="loess-ctl" title="Show the published scores of each poll (small dots).">
       <input type="checkbox" id="points">
       Raw poll points
     </label>
@@ -223,7 +223,7 @@
 
   <section class="panel" id="bloc-analyse" style="display:none;">
     <div class="titre-bloc">
-      <h2>Analyse du jour</h2>
+      <h2>Today's analysis</h2>
       <div id="analyse-meta" class="info-sondage"></div>
     </div>
     <div id="analyse" class="analyse"></div>
@@ -231,8 +231,8 @@
   </section>
 </main>
 
-  A poll is not a prediction&#8239;: it is a snapshot of opinion at a given point in time, with a margin of error of ±&#8239;1 to 3 points depending on sample size. Results should be interpreted with care, especially more than a year before the election (1<sup>st</sup> round&#8239;: 18 April 2027). Detailed notices&#8239;: <a href="https://www.commission-des-sondages.fr" target="_blank" rel="noopener">Commission des sondages</a> · Data&#8239;: <a href="https://www.data.gouv.fr/datasets/sondages-dintentions-de-vote-election-presidentielle-2027" target="_blank" rel="noopener">data.gouv.fr</a> — “&#8239;Sondax, from Wikipedia&#8239;”, CC&nbsp;BY-SA&nbsp;4.0. <a href="./">Version française</a>
-  Un sondage n'est pas une prédiction&#8239;: il photographie une opinion à un instant donné, avec une marge d'erreur de ±&#8239;1 à 3 points selon la taille de l'échantillon. Les résultats doivent être interprétés avec prudence, surtout plus d'un an avant le scrutin (1<sup>er</sup>&#8239;tour&#8239;: 18 avril 2027). Notices détaillées&#8239;: <a href="https://www.commission-des-sondages.fr" target="_blank" rel="noopener">Commission des sondages</a> · Données&#8239;: <a href="https://www.data.gouv.fr/datasets/sondages-dintentions-de-vote-election-presidentielle-2027" target="_blank" rel="noopener">data.gouv.fr</a> — «&#8239;Sondax, d'après Wikipédia&#8239;», CC&nbsp;BY-SA&nbsp;4.0.
+<footer>
+  A poll is not a prediction: it is a snapshot of opinion at a given point in time, with a margin of error of ±&#8239;1 to 3 points depending on sample size. Results should be interpreted with care, especially more than a year before the election (1<sup>st</sup> round: 18 April 2027). Detailed notices: <a href="https://www.commission-des-sondages.fr" target="_blank" rel="noopener">Commission des sondages</a> · Data: <a href="https://www.data.gouv.fr/datasets/sondages-dintentions-de-vote-election-presidentielle-2027" target="_blank" rel="noopener">data.gouv.fr</a> — “Sondax, from Wikipedia”, CC&nbsp;BY-SA&nbsp;4.0. <a href="./">Version française</a>
 </footer>
 
 <!-- marked (markdown → HTML) et DOMPurify (assainissement) : nécessaires au
@@ -758,8 +758,8 @@ function rendreMoustaches() {
   document.getElementById("info-sondage").innerHTML =
     "<b>" + s.institut + "</b> · " + fmtDate(s.date) +
     (s.n ? " · n = " + s.n.toLocaleString("en-GB") : "") +
-    " · " + (s.principale ? "<b>hypothèse principale</b>"
-             : "hypothèse " + s.configuration + " (variante)");
+    " · " + (s.principale ? "<b>main hypothesis</b>"
+             : "hypothesis " + s.configuration + " (variant)");
   document.getElementById("curseur-libelle").textContent =
     "Hypothesis " + (INDEX_SONDAGE + 1) + " / " + SONDAGES.length;
   document.getElementById("prec").disabled = INDEX_SONDAGE === 0;
