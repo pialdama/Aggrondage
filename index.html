@@ -177,7 +177,7 @@
   </p>
 
   <p class="note">
-    Le LOESS (<i>locally estimated scatterplot smoothing</i>, ou régression locale pondérée) trace une courbe de tendance en répétant une opération très simple&#8239;: pour chaque date, on regarde uniquement les sondages situés dans une fenêtre autour de cette date, on donne à chacun un poids qui décroît à mesure qu'il s'en éloigne dans le temps (et selon la taille de son échantillon), puis on calcule la moyenne ou la droite qui passe « au mieux » au milieu de ces points pondérés.
+    Le LOESS (<i>locally estimated scatterplot smoothing</i>, ou régression locale pondérée) trace une courbe de tendance en répétant une opération très simple&#8239;: pour chaque date, on regarde uniquement les sondages situés dans une fenêtre autour de cette date, on donne à chacun un poids qui décroît à mesure qu'il s'en éloigne dans le temps (et selon la taille de son échantillon), puis on calcule la moyenne ou la droite qui passe « au mieux » au milieu de ces points pondérés. Le lissage n'est pas fait directement sur les pourcentages mais sur leur <b>transformation logistique</b> (l'échelle «&#8239;logit&#8239;», celle des probabilités)&#8239;: une intention de vote étant bornée entre 0 et 100&#8239;%, cette échelle garantit que la tendance reste dans les bornes, traite symétriquement une hausse et une baisse de même ampleur relative, et rend la bande d'incertitude un peu plus large près des scores extrêmes, où la marge d'erreur relative est la plus grande. La courbe affichée est la tendance reconvertie en pourcentage.
   </p>
 
   <p class="note">
@@ -201,7 +201,7 @@
   </p>
 
   <p class="note">
-    <b>L'intervalle de la tendance</b> (bande colorée autour de chaque courbe) indique la dispersion des sondages autour de la courbe LOESS, fenêtre par fenêtre&#8239;: pour chaque date, on mesure l'écart type pondéré des scores publiés avec la tendance, et la bande s'étend de part et d'autre à ±&#8239;1,96 fois cet écart. Une bande étroite signifie que les instituts se concordent&#8239;; une bande large signale des mesures divergentes (hypothèses de candidats différentes, méthodologies, marges d'erreur). Ce n'est pas l'intervalle de chaque sondage individuel&#8239;: c'est celui de la tendance elle-même. Les <b>points des sondages</b> (scores bruts publiés) sont masqués par défaut pour alléger la lecture&#8239;; cochez l'option «&#8239;Points des sondages&#8239;» pour les afficher. L'option «&#8239;Pondérer par l'échantillon&#8239;» donne plus de poids aux grands échantillons dans le lissage.
+    <b>L'intervalle de la tendance</b> (bande colorée autour de chaque courbe) indique la dispersion des sondages autour de la courbe LOESS, fenêtre par fenêtre&#8239;: pour chaque date, on mesure l'écart type pondéré des écarts entre sondages et tendance sur l'échelle logit, et la bande s'étend de part et d'autre à ±&#8239;1,96 fois cet écart, puis est reconvertie en pourcentage (d'où une bande légèrement asymétrique, plus large près des scores extrêmes). Une bande étroite signifie que les instituts se concordent&#8239;; une bande large signale des mesures divergentes (hypothèses de candidats différentes, méthodologies, marges d'erreur). Ce n'est pas l'intervalle de chaque sondage individuel&#8239;: c'est celui de la tendance elle-même. Les <b>points des sondages</b> (scores bruts publiés) sont masqués par défaut pour alléger la lecture&#8239;; cochez l'option «&#8239;Points des sondages&#8239;» pour les afficher. L'option «&#8239;Pondérer par l'échantillon&#8239;» donne plus de poids aux grands échantillons dans le lissage.
   </p>
   </details>
 
@@ -409,7 +409,10 @@ function loess(xs, ys, frac, deg, ws) {
     }
     const sigma = S[0] > 0 ? Math.sqrt(S2 / S[0]) : 0;
     const demi = 1.96 * sigma;
-    pts.push([x0, Math.max(0, y), Math.max(0, y - demi), y + demi]);
+    /* pas de bornage ici : la valeur peut être négative selon l'échelle
+       (logit d'un score < 50 %) ; les bornes 0-100 sont garanties par la
+       reconversion sigmoïde dans courbeLogit */
+    pts.push([x0, y, y - demi, y + demi]);
   }
   return pts;
 }
@@ -515,6 +518,21 @@ function poidsSeries(pts) {
    pour un fond blanc et deviennent illisibles sur fond sombre */
 const GRILLE = "#eceff3", GRILLE_FORTE = "#b8c2cc", AXE = "#9aa7b5", CARTE = "#fff";
 
+/* échelle logistique : le LOESS est ajusté non sur les pourcentages mais sur
+   logit(p) = ln(p / (100 - p)), puis reconverti en %. Une intention de vote
+   étant bornée entre 0 et 100, le lissage direct des pourcentages peut
+   produire des valeurs hors bornes et sous-estime les mouvements près des
+   extrêmes ; l'échelle logit les respecte naturellement. Les scores sont
+   bornés à [0,5 ; 99,5] avant transformation pour rester définis.
+   L'intervalle de la tendance est calculé dans l'échelle logit puis
+   reconverti : la bande est légèrement asymétrique, plus honnête. */
+const logit = p => { p = Math.min(Math.max(p, 0.5), 99.5) / 100; return Math.log(p / (1 - p)); };
+const sigmoide = z => 100 / (1 + Math.exp(-z));
+function courbeLogit(pts) {
+  return loess(pts.map(p => p[0]), pts.map(p => logit(p[1])), FENETRE, DEGRE, poidsSeries(pts))
+    .map(([tms, v, lo, hi]) => [tms, sigmoide(v), sigmoide(lo), sigmoide(hi)]);
+}
+
 function rendreGraphe() {
   svg.innerHTML = "";
   const L = LAYOUT;
@@ -549,7 +567,7 @@ function rendreGraphe() {
     const couleur = COULEURS[c.nom];
     const g = el("g", {});
     if (pts.length >= 2) {
-      const courbe = loess(pts.map(p => p[0]), pts.map(p => p[1]), FENETRE, DEGRE, poidsSeries(pts));
+      const courbe = courbeLogit(pts);
       /* bande d'intervalle de confiance de la tendance (dessinée d'abord, sous la courbe) */
       if (IC) {
         const haut = courbe.map(([tms, , , hi]) => x(tms).toFixed(1) + " " + y(hi).toFixed(1));
@@ -644,7 +662,7 @@ function rendreLegende() {
   for (const c of CANDIDATS) {
     const couleur = COULEURS[c.nom];
     const pts = seriesCandidat(c.nom);
-    const courbe = pts.length >= 2 ? loess(pts.map(p => p[0]), pts.map(p => p[1]), FENETRE, DEGRE, poidsSeries(pts)) : [];
+    const courbe = pts.length >= 2 ? courbeLogit(pts) : [];
     const fin = courbe.length ? courbe[courbe.length - 1][1] : c.dernier;
     const t60 = courbe.length ? courbe.reduce((best, p) =>
       Math.abs(p[0] - (pts[pts.length - 1][0] - 60 * 864e5)) <
