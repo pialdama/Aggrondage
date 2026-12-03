@@ -224,7 +224,7 @@ PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analys
 grand public, d'environ 500 mots, à partir EXCLUSIVEMENT des données ci-dessous, puis tu
 la traduis en anglais. Tu réponds UNIQUEMENT avec un objet JSON valide, sans aucun texte
 autour, de la forme exacte :
-{"fr": "<analyse en français>", "en": "<traduction anglaise>"}
+{{"fr": "<analyse en français>", "en": "<traduction anglaise>"}}
 
 Règles impératives :
 - Les « faits vérifiés » (classement, pourcentages, évolutions) ont été calculés automatiquement
