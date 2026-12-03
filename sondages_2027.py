@@ -381,8 +381,7 @@ def refresh(inject: bool, skip_analysis: bool = False) -> bool:
 
 
 def main() -> None:
-  
-  parser = argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         description="Télécharge les sondages de la présidentielle 2027 et publie data.json."
     )
     parser.add_argument("--loop", action="store_true",
