@@ -158,6 +158,7 @@ def parse_polls(csv_text: str) -> list[dict]:
     )
     for poll in result:
         poll["scores"].sort(key=lambda s: -s[2])
+    return result
 
 
 def build_dataset(polls: list[dict]) -> dict:
