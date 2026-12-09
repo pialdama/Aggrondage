@@ -3,7 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aggrondage 2027</title>
+<title>Aggrondage 2027 — Sondages présidentielle 2027, tendance LOESS</title>
+<!-- ===================== Référencement (SEO) ===================== -->
+<meta name="description" content="Agrégateur quotidien des sondages d'intentions de vote au premier tour de l'élection présidentielle française de 2027 : toutes les hypothèses testées, tendances lissées par régression locale (LOESS), intervalles et analyse automatique.">
+<meta name="keywords" content="sondages, présidentielle 2027, intentions de vote, premier tour, LOESS, agrégateur, Le Pen, Mélenchon, politique française">
+<meta name="author" content="Pierre Aldama">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://pialdama.github.io/Aggrondage/">
+<link rel="alternate" hreflang="fr" href="https://pialdama.github.io/Aggrondage/">
+<link rel="alternate" hreflang="en" href="https://pialdama.github.io/Aggrondage/index-en.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aggrondage">
+<meta property="og:title" content="Aggrondage 2027 — Sondages présidentielle 2027, tendance LOESS">
+<meta property="og:description" content="Toutes les intentions de vote au premier tour de la présidentielle 2027, agrégées et lissées (LOESS), mises à jour chaque jour.">
+<meta property="og:url" content="https://pialdama.github.io/Aggrondage/">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_GB">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Aggrondage 2027 — Sondages présidentielle 2027">
+<meta name="twitter:description" content="Tendances lissées (LOESS) des intentions de vote au premier tour de la présidentielle 2027, mises à jour chaque jour.">
+<!-- Google Search Console : remplacer le contenu par la balise fournie -->
+<meta name="google-site-verification" content="COLLER_ICI_VOTRE_CODE_VERIFICATION">
 <style>
   :root {
     --bg: #f7f8fa; --card: #ffffff; --ink: #16202e; --muted: #5b6b7f;
@@ -117,8 +137,10 @@
   details.explications .note:last-child { margin-bottom: 4px; }
   /* graphique et bloc moustaches : toujours sur fond clair, même en thème sombre */
   .chartwrap { background: #ffffff; }
-  .chartwrap .text, #moustaches .text { fill: #5b6b7f; }
+  .chartwrap .text, #moustaches .text, #distribution .text { fill: #5b6b7f; }
   #moustaches { background: #ffffff; border-radius: 8px; }
+  /* distribution théorique : fond clair permanent, mêmes raisons */
+  #bloc-distribution svg { background: #ffffff; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -138,6 +160,16 @@
     <svg id="chart" viewBox="0 0 960 540" role="img"
          aria-label="Intentions de vote au premier tour de la présidentielle 2027, avec tendance LOESS"></svg>
     <div id="tooltip"></div>
+  </section>
+
+  <section class="panel" id="bloc-distribution">
+    <div class="titre-bloc">
+      <h2>Distribution théorique des scores</h2>
+      <div id="distribution-meta" class="info-sondage"></div>
+    </div>
+    <svg id="distribution" role="img"
+         aria-label="Loi de Student des scores issus de la tendance LOESS, pour chaque candidat, à la dernière date disponible"></svg>
+    <p class="note">Pour chaque candidat, la courbe est la <b>loi de Student</b> déduite de la tendance LOESS à la dernière date disponible et de sa bande à 95&#8239;% (calculées sur l'échelle logit, comme le graphique principal). Student plutôt que normale&#8239;: l'écart type est estimé sur la fenêtre du lissage, qui ne compte que quelques sondages, et les queues épaisses de Student traduisent cette incertitude supplémentaire. La ligne pointillée marque la valeur de tendance&#8239;; plus la courbe est large, plus le «&#8239;vrai&#8239;» score est incertain. Quand deux courbes se recouvrent fortement, l'écart entre les deux candidats n'est pas significatif compte tenu de la dispersion des sondages&#8239;; l'ordre d'affichage classe les candidats par tendance décroissante.</p>
   </section>
 
   <section class="panel controles">
@@ -622,6 +654,7 @@ function rendreGraphe() {
     ligne.setAttribute("visibility", "hidden");
     document.getElementById("tooltip").style.display = "none";
   });
+  rendreDistribution();
 }
 
 function montrerInfobulle(sondages, ev, rect) {
@@ -648,6 +681,91 @@ function montrerInfobulle(sondages, ev, rect) {
   const sy = (ev.clientY - rect.top) / echelleY;
   bulle.style.left = Math.max(4, Math.min(sx * echelleX, wrap.width - bulle.offsetWidth - 6)) + "px";
   bulle.style.top = Math.max(0, Math.min(sy * echelleY - 16, wrap.height - bulle.offsetHeight - 8)) + "px";
+}
+
+/* -------- distribution théorique des scores à la dernière date --------
+   Pour chaque candidat visible, la tendance LOESS finale v est une moyenne
+   sur l'échelle logit et la bande à 95 % donne l'écart type
+   sigma = (logit(hi) - logit(lo)) / (2 * 1.96). On trace la densité de
+   Student correspondante (et non une normale) : sigma est estimé sur la
+   fenêtre du LOESS, qui ne compte que quelques sondages ; les queues
+   épaisses de Student traduisent cette incertitude. Degrés de liberté :
+   nu = taille de la fenêtre - (degré + 1), borné à [2 ; 30] (au-delà,
+   Student ≈ normale). Converti dans l'espace des pourcentages ; chaque
+   ligne est normalisée à la même hauteur (lecture comparative des
+   largeurs, pas des aires). */
+const DIST = { PL: 150, PR: 16, HAUT: 52, PT: 18, PB: 34 };
+
+function rendreDistribution() {
+  const svgD = document.getElementById("distribution");
+  const meta = document.getElementById("distribution-meta");
+  const series = [];
+  for (const c of CANDIDATS) {
+    if (!VISIBLES.has(c.nom)) continue;
+    const pts = seriesCandidat(c.nom);
+    if (pts.length < 2) continue;
+    const courbe = courbeLogit(pts);
+    const [tms, v, lo, hi] = courbe[courbe.length - 1];
+    const mu = logit(v);
+    const sigma = Math.max(0.02, (logit(hi) - logit(lo)) / (2 * 1.96));
+    /* degrés de liberté de Student : taille de la fenêtre - (degré + 1) */
+    const m = Math.max(DEGRE + 1,
+                       Math.round(pts.length * Math.min(Math.max(FENETRE, 0.05), 1)));
+    const nu = Math.max(2, Math.min(30, m - (DEGRE + 1)));
+    series.push({ nom: c.nom, couleur: COULEURS[c.nom], v, mu, sigma, nu });
+  }
+  if (!series.length) {
+    svgD.innerHTML = "";
+    svgD.setAttribute("viewBox", "0 0 960 60");
+    meta.textContent = "";
+    return;
+  }
+  series.sort((a, b) => b.v - a.v);
+
+  /* domaine en % : le plus grand mu + 3 sigma, arrondi au multiple de 5 supérieur */
+  let pmax = 0;
+  for (const s of series) pmax = Math.max(pmax, sigmoide(s.mu + 3 * s.sigma));
+  const XMAX = Math.min(60, Math.max(10, Math.ceil((pmax + 1) / 5) * 5));
+  const W = 960, H = DIST.PT + series.length * DIST.HAUT + DIST.PB;
+  const dx = p => DIST.PL + (W - DIST.PL - DIST.PR) * p / XMAX;
+
+  svgD.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svgD.setAttribute("style", `width:100%;height:auto;display:block`);
+  svgD.innerHTML = "";
+
+  /* axe horizontal partagé, en bas */
+  for (let p = 0; p <= XMAX; p += 5) {
+    el("line", { x1: dx(p), x2: dx(p), y1: DIST.PT, y2: H - DIST.PB, stroke: GRILLE,
+                 "stroke-width": p % 10 ? 0.6 : 1 }, svgD);
+    el("text", { x: dx(p), y: H - DIST.PB + 14, "text-anchor": "middle",
+                 class: "text", "font-size": 11 }, svgD).textContent = p + " %";
+  }
+
+  series.forEach((s, i) => {
+    const y0 = DIST.PT + i * DIST.HAUT + DIST.HAUT - 14;   /* ligne de base */
+    /* chemin de la densité de Student : pic normalisé à 34 px au-dessus
+       de la base ; f(z) ∝ (1 + z²/ν)^(-(ν+1)/2) */
+    let chemin = "", plein = "";
+    for (let p = 0; p <= XMAX + 0.01; p += XMAX / 200) {
+      const z = (logit(p) - s.mu) / s.sigma;
+      if (Math.abs(z) > 8) continue;
+      const yy = y0 - 34 * Math.pow(1 + z * z / s.nu, -(s.nu + 1) / 2);
+      chemin += (chemin ? "L" : "M") + dx(p).toFixed(1) + " " + yy.toFixed(1);
+    }
+    plein = chemin + `L${dx(XMAX).toFixed(1)} ${y0}L${dx(0).toFixed(1)} ${y0}Z`;
+    el("path", { d: plein, fill: s.couleur, opacity: 0.14, stroke: "none" }, svgD);
+    el("path", { d: chemin, fill: "none", stroke: s.couleur, "stroke-width": 1.8,
+                 "stroke-linejoin": "round" }, svgD);
+    /* ligne pointillée : valeur de tendance */
+    el("line", { x1: dx(s.v), x2: dx(s.v), y1: y0 - 36, y2: y0, stroke: s.couleur,
+                 "stroke-width": 1.4, "stroke-dasharray": "3 3" }, svgD);
+    /* nom du candidat + tendance, aligné à gauche du domaine */
+    const t = el("text", { x: 6, y: y0 - 22, fill: s.couleur, "font-size": 13,
+                           "font-weight": "600" }, svgD);
+    t.textContent = court(s.nom) + "  " + fmtPct(s.v);
+  });
+
+  meta.textContent = "Valeur de tendance au dernier sondage où chaque candidat est testé, avec la loi de Student déduite de la bande à 95 %.";
 }
 
 function rendreLegende() {

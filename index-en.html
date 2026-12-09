@@ -3,7 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aggrondage 2027</title>
+<title>Aggrondage 2027 — 2027 French presidential election polls, LOESS trends</title>
+<!-- ===================== SEO ===================== -->
+<meta name="description" content="Daily aggregator of first-round voting-intention polls for the 2027 French presidential election: all tested hypotheses, trends smoothed by local (LOESS) regression, intervals and automatic analysis.">
+<meta name="keywords" content="French presidential election 2027, polls, voting intentions, first round, LOESS, aggregator, Le Pen, Mélenchon, French politics">
+<meta name="author" content="Pierre Aldama">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://pialdama.github.io/Aggrondage/index-en.html">
+<link rel="alternate" hreflang="fr" href="https://pialdama.github.io/Aggrondage/">
+<link rel="alternate" hreflang="en" href="https://pialdama.github.io/Aggrondage/index-en.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aggrondage">
+<meta property="og:title" content="Aggrondage 2027 — 2027 French presidential election polls">
+<meta property="og:description" content="All first-round voting intentions for the 2027 French presidential election, aggregated and smoothed (LOESS), updated every day.">
+<meta property="og:url" content="https://pialdama.github.io/Aggrondage/index-en.html">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Aggrondage 2027 — French presidential election polls">
+<meta name="twitter:description" content="LOESS-smoothed trends of first-round voting intentions for the 2027 French presidential election, updated daily.">
+<!-- Google Search Console: replace with the tag provided -->
+<meta name="google-site-verification" content="COLLER_ICI_VOTRE_CODE_VERIFICATION">
 <style>
   :root {
     --bg: #f7f8fa; --card: #ffffff; --ink: #16202e; --muted: #5b6b7f;
@@ -117,8 +137,10 @@
   details.explications .note:last-child { margin-bottom: 4px; }
   /* graphique et bloc moustaches : toujours sur fond clair, même en thème sombre */
   .chartwrap { background: #ffffff; }
-  .chartwrap .text, #moustaches .text { fill: #5b6b7f; }
+  .chartwrap .text, #moustaches .text, #distribution .text { fill: #5b6b7f; }
   #moustaches { background: #ffffff; border-radius: 8px; }
+  /* distribution théorique : fond clair permanent, mêmes raisons */
+  #bloc-distribution svg { background: #ffffff; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -138,6 +160,16 @@
     <svg id="chart" viewBox="0 0 960 540" role="img"
          aria-label="First-round voting intentions for the 2027 French presidential election, with LOESS trend"></svg>
     <div id="tooltip"></div>
+  </section>
+
+  <section class="panel" id="bloc-distribution">
+    <div class="titre-bloc">
+      <h2>Theoretical distribution of scores</h2>
+      <div id="distribution-meta" class="info-sondage"></div>
+    </div>
+    <svg id="distribution" role="img"
+         aria-label="Student's t distribution of LOESS-trend scores, for each candidate, at the latest available date"></svg>
+    <p class="note">For each candidate, the curve is <b>Student's t distribution</b> derived from the LOESS trend at the latest available date and its 95% band (computed on the logit scale, like the main chart). Student rather than normal&#8239;: the standard deviation is estimated from the smoothing window, which holds only a handful of polls, and Student's heavy tails reflect that extra uncertainty. The dotted line marks the trend value&#8239;; the wider the curve, the more uncertain the “&#8239;true&#8239;” score. When two curves overlap heavily, the gap between the two candidates is not significant given the dispersion of the polls&#8239;; candidates are ordered by decreasing trend.</p>
   </section>
 
   <section class="panel controles">
@@ -160,7 +192,7 @@
       <input type="checkbox" id="ic" checked>
       Trend interval
     </label>
-    <label class="loess-ctl" title="Show the published scores of each poll (small dots).">
+    <label class="loess-ctl" title="Afficher les scores publiés de chaque sondage (petits points).">
       <input type="checkbox" id="points">
       Raw poll points
     </label>
@@ -223,7 +255,7 @@
 
   <section class="panel" id="bloc-analyse" style="display:none;">
     <div class="titre-bloc">
-      <h2>Today's analysis</h2>
+      <h2>Analyse du jour</h2>
       <div id="analyse-meta" class="info-sondage"></div>
     </div>
     <div id="analyse" class="analyse"></div>
@@ -232,7 +264,7 @@
 </main>
 
 <footer>
-  A poll is not a prediction: it is a snapshot of opinion at a given point in time, with a margin of error of ±&#8239;1 to 3 points depending on sample size. Results should be interpreted with care, especially more than a year before the election (1<sup>st</sup> round: 18 April 2027). Detailed notices: <a href="https://www.commission-des-sondages.fr" target="_blank" rel="noopener">Commission des sondages</a> · Data: <a href="https://www.data.gouv.fr/datasets/sondages-dintentions-de-vote-election-presidentielle-2027" target="_blank" rel="noopener">data.gouv.fr</a> — “Sondax, from Wikipedia”, CC&nbsp;BY-SA&nbsp;4.0. <a href="./">Version française</a>
+  A poll is not a prediction&#8239;: it is a snapshot of opinion at a given point in time, with a margin of error of ±&#8239;1 to 3 points depending on sample size. Results should be interpreted with care, especially more than a year before the election (1<sup>st</sup> round&#8239;: 18 April 2027). Detailed notices&#8239;: <a href="https://www.commission-des-sondages.fr" target="_blank" rel="noopener">Commission des sondages</a> · Data&#8239;: <a href="https://www.data.gouv.fr/datasets/sondages-dintentions-de-vote-election-presidentielle-2027" target="_blank" rel="noopener">data.gouv.fr</a> — “&#8239;Sondax, from Wikipedia&#8239;”, CC&nbsp;BY-SA&nbsp;4.0.
 </footer>
 
 <!-- marked (markdown → HTML) et DOMPurify (assainissement) : nécessaires au
@@ -622,6 +654,7 @@ function rendreGraphe() {
     ligne.setAttribute("visibility", "hidden");
     document.getElementById("tooltip").style.display = "none";
   });
+  rendreDistribution();
 }
 
 function montrerInfobulle(sondages, ev, rect) {
@@ -648,6 +681,90 @@ function montrerInfobulle(sondages, ev, rect) {
   const sy = (ev.clientY - rect.top) / echelleY;
   bulle.style.left = Math.max(4, Math.min(sx * echelleX, wrap.width - bulle.offsetWidth - 6)) + "px";
   bulle.style.top = Math.max(0, Math.min(sy * echelleY - 16, wrap.height - bulle.offsetHeight - 8)) + "px";
+}
+
+/* -------- theoretical distribution of scores at the latest date --------
+   For each visible candidate, the final LOESS trend v is a mean on the logit
+   scale and the 95% band yields the standard deviation
+   sigma = (logit(hi) - logit(lo)) / (2 * 1.96). We draw the corresponding
+   Student's t density (not a normal): sigma is estimated from the LOESS
+   window, which holds only a handful of polls; Student's heavy tails reflect
+   that extra uncertainty. Degrees of freedom: nu = window size - (degree + 1),
+   bounded to [2 ; 30] (beyond, Student ≈ normal). Converted back to
+   percentage space; each row is normalised to the same height (comparative
+   reading of widths, not areas). */
+const DIST = { PL: 150, PR: 16, HAUT: 52, PT: 18, PB: 34 };
+
+function rendreDistribution() {
+  const svgD = document.getElementById("distribution");
+  const meta = document.getElementById("distribution-meta");
+  const series = [];
+  for (const c of CANDIDATS) {
+    if (!VISIBLES.has(c.nom)) continue;
+    const pts = seriesCandidat(c.nom);
+    if (pts.length < 2) continue;
+    const courbe = courbeLogit(pts);
+    const [tms, v, lo, hi] = courbe[courbe.length - 1];
+    const mu = logit(v);
+    const sigma = Math.max(0.02, (logit(hi) - logit(lo)) / (2 * 1.96));
+    /* Student degrees of freedom: window size - (degree + 1) */
+    const m = Math.max(DEGRE + 1,
+                       Math.round(pts.length * Math.min(Math.max(FENETRE, 0.05), 1)));
+    const nu = Math.max(2, Math.min(30, m - (DEGRE + 1)));
+    series.push({ nom: c.nom, couleur: COULEURS[c.nom], v, mu, sigma, nu });
+  }
+  if (!series.length) {
+    svgD.innerHTML = "";
+    svgD.setAttribute("viewBox", "0 0 960 60");
+    meta.textContent = "";
+    return;
+  }
+  series.sort((a, b) => b.v - a.v);
+
+  /* domain in %: the largest mu + 3 sigma, rounded up to the next multiple of 5 */
+  let pmax = 0;
+  for (const s of series) pmax = Math.max(pmax, sigmoide(s.mu + 3 * s.sigma));
+  const XMAX = Math.min(60, Math.max(10, Math.ceil((pmax + 1) / 5) * 5));
+  const W = 960, H = DIST.PT + series.length * DIST.HAUT + DIST.PB;
+  const dx = p => DIST.PL + (W - DIST.PL - DIST.PR) * p / XMAX;
+
+  svgD.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svgD.setAttribute("style", `width:100%;height:auto;display:block`);
+  svgD.innerHTML = "";
+
+  /* shared horizontal axis, at the bottom */
+  for (let p = 0; p <= XMAX; p += 5) {
+    el("line", { x1: dx(p), x2: dx(p), y1: DIST.PT, y2: H - DIST.PB, stroke: GRILLE,
+                 "stroke-width": p % 10 ? 0.6 : 1 }, svgD);
+    el("text", { x: dx(p), y: H - DIST.PB + 14, "text-anchor": "middle",
+                 class: "text", "font-size": 11 }, svgD).textContent = p + " %";
+  }
+
+  series.forEach((s, i) => {
+    const y0 = DIST.PT + i * DIST.HAUT + DIST.HAUT - 14;   /* baseline */
+    /* Student density path: peak normalised to 34 px above the baseline;
+       f(z) ∝ (1 + z²/ν)^(-(ν+1)/2) */
+    let chemin = "", plein = "";
+    for (let p = 0; p <= XMAX + 0.01; p += XMAX / 200) {
+      const z = (logit(p) - s.mu) / s.sigma;
+      if (Math.abs(z) > 8) continue;
+      const yy = y0 - 34 * Math.pow(1 + z * z / s.nu, -(s.nu + 1) / 2);
+      chemin += (chemin ? "L" : "M") + dx(p).toFixed(1) + " " + yy.toFixed(1);
+    }
+    plein = chemin + `L${dx(XMAX).toFixed(1)} ${y0}L${dx(0).toFixed(1)} ${y0}Z`;
+    el("path", { d: plein, fill: s.couleur, opacity: 0.14, stroke: "none" }, svgD);
+    el("path", { d: chemin, fill: "none", stroke: s.couleur, "stroke-width": 1.8,
+                 "stroke-linejoin": "round" }, svgD);
+    /* dotted line: trend value */
+    el("line", { x1: dx(s.v), x2: dx(s.v), y1: y0 - 36, y2: y0, stroke: s.couleur,
+                 "stroke-width": 1.4, "stroke-dasharray": "3 3" }, svgD);
+    /* candidate name + trend, left-aligned outside the domain */
+    const t = el("text", { x: 6, y: y0 - 22, fill: s.couleur, "font-size": 13,
+                           "font-weight": "600" }, svgD);
+    t.textContent = court(s.nom) + "  " + fmtPct(s.v);
+  });
+
+  meta.textContent = "Trend value at the last poll in which each candidate was tested, with the Student distribution derived from the 95% band.";
 }
 
 function rendreLegende() {
@@ -758,8 +875,8 @@ function rendreMoustaches() {
   document.getElementById("info-sondage").innerHTML =
     "<b>" + s.institut + "</b> · " + fmtDate(s.date) +
     (s.n ? " · n = " + s.n.toLocaleString("en-GB") : "") +
-    " · " + (s.principale ? "<b>main hypothesis</b>"
-             : "hypothesis " + s.configuration + " (variant)");
+    " · " + (s.principale ? "<b>hypothèse principale</b>"
+             : "hypothèse " + s.configuration + " (variante)");
   document.getElementById("curseur-libelle").textContent =
     "Hypothesis " + (INDEX_SONDAGE + 1) + " / " + SONDAGES.length;
   document.getElementById("prec").disabled = INDEX_SONDAGE === 0;
