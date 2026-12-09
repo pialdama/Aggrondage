@@ -156,7 +156,9 @@
 
 <main>
   <section class="chartwrap">
-    <h2 class="titre-graphique">Voting-intention trends, first round</h2>
+    <div class="titre-bloc">
+      <h2 class="titre-graphique">Voting-intention trends, first round</h2>
+    </div>
     <svg id="chart" viewBox="0 0 960 540" role="img"
          aria-label="First-round voting intentions for the 2027 French presidential election, with LOESS trend"></svg>
     <div id="tooltip"></div>
@@ -169,7 +171,7 @@
     </div>
     <svg id="distribution" role="img"
          aria-label="Student's t distribution of LOESS-trend scores, for each candidate, at the latest available date"></svg>
-    <p class="note">For each candidate, the curve is <b>Student's t distribution</b> derived from the LOESS trend at the latest available date and its 95% band (computed on the logit scale, like the main chart). Student rather than normal&#8239;: the standard deviation is estimated from the smoothing window, which holds only a handful of polls, and Student's heavy tails reflect that extra uncertainty. The dotted line marks the trend value&#8239;; the wider the curve, the more uncertain the “&#8239;true&#8239;” score. When two curves overlap heavily, the gap between the two candidates is not significant given the dispersion of the polls&#8239;; candidates are ordered by decreasing trend.</p>
+    <p class="note">For each candidate, the curve is <b>Student's t distribution</b> derived from the LOESS trend at the latest available date and its 95% band (computed on the logit scale, like the main chart). The dotted line marks the trend value&#8239;; the wider the curve, the more uncertain the “&#8239;true&#8239;” score. When two curves overlap heavily, the gap between the two candidates is not significant given the dispersion of the polls&#8239;; candidates are ordered by decreasing trend.</p>
   </section>
 
   <section class="panel controles">
