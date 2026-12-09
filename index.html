@@ -156,7 +156,9 @@
 
 <main>
   <section class="chartwrap">
-    <h2 class="titre-graphique">Tendance des intentions de vote au premier tour</h2>
+    <div class="titre-bloc">
+      <h2 class="titre-graphique">Tendance des intentions de vote au premier tour</h2>
+    </div>
     <svg id="chart" viewBox="0 0 960 540" role="img"
          aria-label="Intentions de vote au premier tour de la présidentielle 2027, avec tendance LOESS"></svg>
     <div id="tooltip"></div>
@@ -169,7 +171,7 @@
     </div>
     <svg id="distribution" role="img"
          aria-label="Loi de Student des scores issus de la tendance LOESS, pour chaque candidat, à la dernière date disponible"></svg>
-    <p class="note">Pour chaque candidat, la courbe est la <b>loi de Student</b> déduite de la tendance LOESS à la dernière date disponible et de sa bande à 95&#8239;% (calculées sur l'échelle logit, comme le graphique principal). Student plutôt que normale&#8239;: l'écart type est estimé sur la fenêtre du lissage, qui ne compte que quelques sondages, et les queues épaisses de Student traduisent cette incertitude supplémentaire. La ligne pointillée marque la valeur de tendance&#8239;; plus la courbe est large, plus le «&#8239;vrai&#8239;» score est incertain. Quand deux courbes se recouvrent fortement, l'écart entre les deux candidats n'est pas significatif compte tenu de la dispersion des sondages&#8239;; l'ordre d'affichage classe les candidats par tendance décroissante.</p>
+    <p class="note">Pour chaque candidat, la courbe est la <b>loi de Student</b> déduite de la tendance LOESS à la dernière date disponible et de sa bande à 95&#8239;% (calculées sur l'échelle logit, comme le graphique principal). La ligne pointillée marque la valeur de tendance&#8239;; plus la courbe est large, plus le «&#8239;vrai&#8239;» score est incertain. Quand deux courbes se recouvrent fortement, l'écart entre les deux candidats n'est pas significatif compte tenu de la dispersion des sondages&#8239;; l'ordre d'affichage classe les candidats par tendance décroissante.</p>
   </section>
 
   <section class="panel controles">
