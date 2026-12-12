@@ -251,7 +251,7 @@ PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analys
 grand public, d'environ 500 mots, à partir EXCLUSIVEMENT des données ci-dessous, puis tu
 la traduis en anglais. Tu réponds UNIQUEMENT avec un objet JSON valide, sans aucun texte
 autour, de la forme exacte :
-{"fr": "<analyse en français>", "en": "<traduction anglaise>"}
+{{"fr": "<analyse en français>", "en": "<traduction anglaise>"}}
 
 Règles impératives :
 - Les « faits vérifiés » (classement, pourcentages, évolutions) ont été calculés automatiquement
@@ -297,8 +297,12 @@ def generer_analyse(polls: list[dict]) -> dict | None:
         log("! MISTRAL_API_KEY absente : analyse automatique ignorée")
         return None
 
-    prompt = PROMPT_ANALYSE.format(faits=_faits_verifies(polls),
-                                   donnees=_resume_pour_analyse(polls))
+    try:
+        prompt = PROMPT_ANALYSE.format(faits=_faits_verifies(polls),
+                                       donnees=_resume_pour_analyse(polls))
+    except Exception as exc:  # noqa: BLE001 — un prompt invalide ne doit pas bloquer les données
+        log(f"! échec de la construction du prompt : {exc}")
+        return None
     bilingue = None
     for payload in ({"response_format": {"type": "json_object"}}, {}):
         # on tente d'abord le mode JSON natif de l'API ; en cas de refus
