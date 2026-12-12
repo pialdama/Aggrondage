@@ -75,6 +75,8 @@
   .loess-ctl input { width: 150px; }
   .loess-ctl b { color: var(--ink); }
   .loess-ctl input[type="checkbox"] { accent-color: var(--accent); }
+  .loess-ctl select { font: inherit; color: var(--ink); background: var(--card);
+                      border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
   .degres { display: inline-flex; border: 1px solid var(--line); border-radius: 8px;
             overflow: hidden; }
   .degres button { background: none; border: none; padding: 3px 11px; cursor: pointer;
@@ -156,9 +158,7 @@
 
 <main>
   <section class="chartwrap">
-    <div class="titre-bloc">
-      <h2 class="titre-graphique">Tendance des intentions de vote au premier tour</h2>
-    </div>
+    <h2 class="titre-graphique">Tendance des intentions de vote au premier tour</h2>
     <svg id="chart" viewBox="0 0 960 540" role="img"
          aria-label="Intentions de vote au premier tour de la présidentielle 2027, avec tendance LOESS"></svg>
     <div id="tooltip"></div>
@@ -171,7 +171,7 @@
     </div>
     <svg id="distribution" role="img"
          aria-label="Loi de Student des scores issus de la tendance LOESS, pour chaque candidat, à la dernière date disponible"></svg>
-    <p class="note">Pour chaque candidat, la courbe est la <b>loi de Student</b> déduite de la tendance LOESS à la dernière date disponible et de sa bande à 95&#8239;% (calculées sur l'échelle logit, comme le graphique principal). La ligne pointillée marque la valeur de tendance&#8239;; plus la courbe est large, plus le «&#8239;vrai&#8239;» score est incertain. Quand deux courbes se recouvrent fortement, l'écart entre les deux candidats n'est pas significatif compte tenu de la dispersion des sondages&#8239;; l'ordre d'affichage classe les candidats par tendance décroissante.</p>
+    <p class="note">Pour chaque candidat, la courbe est la <b>loi de Student</b> déduite de la tendance LOESS à la dernière date disponible et de sa bande à 95&#8239;% (calculées sur l'échelle logit, comme le graphique principal). Student plutôt que normale&#8239;: l'écart type est estimé sur la fenêtre du lissage, qui ne compte que quelques sondages, et les queues épaisses de Student traduisent cette incertitude supplémentaire. La ligne pointillée marque la valeur de tendance&#8239;; plus la courbe est large, plus le «&#8239;vrai&#8239;» score est incertain. Quand deux courbes se recouvrent fortement, l'écart entre les deux candidats n'est pas significatif compte tenu de la dispersion des sondages&#8239;; l'ordre d'affichage classe les candidats par tendance décroissante.</p>
   </section>
 
   <section class="panel controles">
@@ -194,6 +194,10 @@
       <input type="checkbox" id="ic" checked>
       Intervalle de la tendance
     </label>
+    <label class="loess-ctl" title="Afficher tous les sondages (toutes les listes de candidats confondues), uniquement l'hypothèse principale de chaque sondage, ou une variante précise. S'applique au graphique, à la distribution, à la légende et au bloc détail.">
+      Hypothèse
+      <select id="hypothese"></select>
+    </label>
     <label class="loess-ctl" title="Afficher les scores publiés de chaque sondage (petits points).">
       <input type="checkbox" id="points">
       Points des sondages
@@ -204,7 +208,7 @@
   <details class="explications">
     <summary>Comment lire ces courbes ? (lissage LOESS, options, marges)</summary>
   <p class="note">
-    Chaque point est un score publié au 1<sup>er</sup>&#8239;tour, <b>toutes les hypothèses testées confondues</b>&#8239;: quand un institut publie plusieurs listes de candidats pour un même sondage (l'hypothèse principale et ses variantes, par exemple avec ou sans tel candidat), chaque hypothèse apparaît comme un point distinct et l'infobulle les détaille, la principale d'abord. Un candidat non testé dans une hypothèse n'a pas de point pour celle-ci. Dans le bloc du bas, le curseur parcourt chaque hypothèse l'une après l'autre. <b>Seuls les candidats dont le dernier score publié dépasse 7.5&#8239;% et qui sont encore testés dans les sondages récents sont affichés par défaut</b>&#8239;; les autres (candidatures écartées, non testés depuis longtemps) restent accessibles d'un clic dans la légende.
+    Chaque point est un score publié au 1<sup>er</sup>&#8239;tour, <b>toutes les hypothèses testées confondues</b>&#8239;: quand un institut publie plusieurs listes de candidats pour un même sondage (l'hypothèse principale et ses variantes, par exemple avec ou sans tel candidat), chaque hypothèse apparaît comme un point distinct et l'infobulle les détaille, la principale d'abord. Un candidat non testé dans une hypothèse n'a pas de point pour celle-ci. Le sélecteur <b>Hypothèse</b> du panneau de réglages permet de restreindre tout l'affichage (graphique, distribution, légende, bloc détail) à l'hypothèse principale de chaque sondage ou à une variante précise&#8239;: la tendance n'est alors calculée que sur les sondages de cette hypothèse, ce qui évite de mêler des listes de candidats différentes. Dans le bloc du bas, le curseur parcourt chaque hypothèse affichée l'une après l'autre. <b>Seuls les candidats dont le dernier score publié dépasse 7.5&#8239;% et qui sont encore testés dans les sondages récents sont affichés par défaut</b>&#8239;; les autres (candidatures écartées, non testés depuis longtemps) restent accessibles d'un clic dans la légende.
   </p>
 
   <p class="note">
@@ -352,6 +356,8 @@ let DATA = null, VISIBLES = new Set(), FENETRE = 0.5, DEGRE = 1, PONDERE = true,
 let SONDAGES = [];        // triés du plus ancien au plus récent
 let CANDIDATS = [];       // triés par dernier score décroissant
 let TMIN = 0, TMAX = 0;   /* bornes de l'axe X, calculées dynamiquement */
+let HYPOTHESE = "toutes"; /* hypothèse affichée : "toutes", "principale" ou n° */
+let HYPOTHESES = [];      /* numéros d'hypothèses présents dans les données */
 const YMAX = 42;
 
 const fmtPct = v => v.toLocaleString("fr-FR", {minimumFractionDigits:0, maximumFractionDigits:1}) + " %";
@@ -463,10 +469,13 @@ function normaliser(donnees) {
                    « configuration » est l'hypothèse principale unique */
                 configuration: p.configuration ?? 1,
                 principale: p.principale ?? true,
+                label: p.label || "",     /* description de la variante (Python) */
                 scores: p.scores.map(s => s.length === 3
                   ? {nom: s[0], parti: s[1], score: s[2]}
                   : {nom: s[0], parti: PARTI[s[0]] || "", score: s[1]})}))
     .sort((a, b) => a.t - b.t);
+  /* numéros d'hypothèses testées (pour le sélecteur d'affichage) */
+  HYPOTHESES = [...new Set(SONDAGES.map(s => Number(s.configuration)))].sort((a, b) => a - b);
   /* Axe X dynamique : calé sur la période réellement couverte par les sondages,
      avec 12 jours de marge à gauche et 10 à droite (l'espace des étiquettes
      est fourni par la marge droite du graphique, PR). */
@@ -521,11 +530,43 @@ function el(tag, attrs, parent) {
 
 function seriesCandidat(nom) {
   const pts = [];
-  for (const s of SONDAGES) {
+  for (const s of sondagesFiltres()) {
     const c = s.scores.find(c => c.nom === nom);
     if (c) pts.push([s.t, c.score, s]);
   }
   return pts;
+}
+
+/* Sélecteur d'hypothèse : "toutes" (comportement historique, toutes les listes
+   de candidats confondues), "principale" (uniquement l'hypothèse principale de
+   chaque sondage) ou un numéro de variante précis. Tous les blocs (graphique,
+   distribution, légende, détail) suivent ce filtre. */
+function sondagesFiltres() {
+  if (HYPOTHESE === "toutes") return SONDAGES;
+  if (HYPOTHESE === "principale") return SONDAGES.filter(s => s.principale);
+  return SONDAGES.filter(s => Number(s.configuration) === Number(HYPOTHESE));
+}
+
+function rendreHypotheses() {
+  const sel = document.getElementById("hypothese");
+  if (!sel) return;
+  sel.innerHTML = "";
+  const nbConf = n => SONDAGES.filter(s => Number(s.configuration) === n).length;
+  const opts = [["toutes", "Toutes les hypothèses (" + SONDAGES.length + ")"],
+                ["principale", "Hypothèse principale (" +
+                  SONDAGES.filter(s => s.principale).length + ")"]];
+  for (const n of HYPOTHESES) {
+    /* libellé descriptif : celui de l'hypothèse la plus récente portant ce numéro */
+    const p = [...SONDAGES].reverse().find(s => Number(s.configuration) === n && s.label);
+    opts.push([String(n), "Hypothèse " + n + (p ? " · " + p.label : "") +
+              " (" + nbConf(n) + ")"]);
+  }
+  for (const [v, l] of opts) {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = l;
+    sel.appendChild(o);
+  }
+  sel.value = HYPOTHESE;
 }
 
 /* Poids de fiabilité ∝ taille d'échantillon : la variance d'un pourcentage
@@ -641,12 +682,12 @@ function rendreGraphe() {
     const rect = svg.getBoundingClientRect();
     const px = (ev.clientX - rect.left) * L.W / rect.width;
     let plusProche = null, ecart = Infinity;
-    for (const s of SONDAGES) { const e = Math.abs(x(s.t) - px); if (e < ecart) { ecart = e; plusProche = s; } }
+    for (const s of sondagesFiltres()) { const e = Math.abs(x(s.t) - px); if (e < ecart) { ecart = e; plusProche = s; } }
     if (!plusProche) return;
     ligne.setAttribute("x1", x(plusProche.t)); ligne.setAttribute("x2", x(plusProche.t));
     ligne.setAttribute("visibility", "visible");
-    /* à cette date, montrer toutes les hypothèses testées (principale d'abord) */
-    const memes = SONDAGES.filter(s => s.t === plusProche.t)
+    /* à cette date, montrer les hypothèses affichées (principale d'abord) */
+    const memes = sondagesFiltres().filter(s => s.t === plusProche.t)
       .sort((a, b) => (b.principale - a.principale) || (a.configuration - b.configuration));
     montrerInfobulle(memes, ev, rect);
   };
@@ -668,6 +709,7 @@ function montrerInfobulle(sondages, ev, rect) {
       .filter(c => c.score !== undefined);
     const titre = "<h4>" + (s.principale ? "Hypothèse principale"
       : "Hypothèse " + s.configuration) +
+      (s.label ? " · <i>" + s.label + "</i>" : "") +
       (s.n ? " · n = " + s.n.toLocaleString("fr-FR") : "") + "</h4>";
     return titre + rows.map(c => '<div class="row"><span><span class="dot" style="display:inline-block;background:' +
       (COULEURS[c.nom] || "#888") + '"></span> ' + c.nom +
@@ -776,6 +818,7 @@ function rendreLegende() {
   for (const c of CANDIDATS) {
     const couleur = COULEURS[c.nom];
     const pts = seriesCandidat(c.nom);
+    if (!pts.length) continue;   /* candidat absent de l'hypothèse affichée */
     const courbe = pts.length >= 2 ? courbeLogit(pts) : [];
     const fin = courbe.length ? courbe[courbe.length - 1][1] : c.dernier;
     const t60 = courbe.length ? courbe.reduce((best, p) =>
@@ -826,8 +869,10 @@ function intervalle(p, n) { return n ? 1.96 * Math.sqrt(p * (100 - p) / n) : nul
 
 function rendreMoustaches() {
   if (!SONDAGES.length || !LAYOUT) return;
+  const liste = sondagesFiltres();   /* suit le sélecteur d'hypothèse */
+  if (!liste.length) return;
   const mobile = LAYOUT.W < 700;
-  const s = SONDAGES[SONDAGES.length - 1 - INDEX_SONDAGE];   /* curseur : 0 = plus récent */
+  const s = liste[liste.length - 1 - INDEX_SONDAGE];   /* curseur : 0 = plus récent */
   const cands = s.scores.slice().sort((a, b) => b.score - a.score);
   const W = mobile ? 480 : 960, hLigne = mobile ? 24 : 26;
   const PL = mobile ? 102 : 132, PR = mobile ? 10 : 64, PT = 8, PB = 24;
@@ -879,11 +924,12 @@ function rendreMoustaches() {
     "<b>" + s.institut + "</b> · " + fmtDate(s.date) +
     (s.n ? " · n = " + s.n.toLocaleString("fr-FR") : "") +
     " · " + (s.principale ? "<b>hypothèse principale</b>"
-             : "hypothèse " + s.configuration + " (variante)");
+             : "hypothèse " + s.configuration +
+               (s.label ? " <i>(" + s.label + ")</i>" : " (variante)"));
   document.getElementById("curseur-libelle").textContent =
-    "Hypothèse " + (INDEX_SONDAGE + 1) + " / " + SONDAGES.length;
+    "Hypothèse " + (INDEX_SONDAGE + 1) + " / " + liste.length;
   document.getElementById("prec").disabled = INDEX_SONDAGE === 0;
-  document.getElementById("suiv").disabled = INDEX_SONDAGE === SONDAGES.length - 1;
+  document.getElementById("suiv").disabled = INDEX_SONDAGE === liste.length - 1;
 }
 
 document.getElementById("bw").addEventListener("input", ev => {
@@ -920,7 +966,14 @@ document.getElementById("prec").addEventListener("click", () => {
   if (INDEX_SONDAGE > 0) { INDEX_SONDAGE--; rendreMoustaches(); }
 });
 document.getElementById("suiv").addEventListener("click", () => {
-  if (INDEX_SONDAGE < SONDAGES.length - 1) { INDEX_SONDAGE++; rendreMoustaches(); }
+  if (INDEX_SONDAGE < sondagesFiltres().length - 1) { INDEX_SONDAGE++; rendreMoustaches(); }
+});
+
+/* sélecteur d'hypothèse : tous les blocs suivent le filtre choisi */
+document.getElementById("hypothese").addEventListener("change", ev => {
+  HYPOTHESE = ev.target.value;
+  INDEX_SONDAGE = 0;
+  rendreGraphe(); rendreLegende(); rendreMoustaches();
 });
 
 /* adaptation au support : le graphique se redessine quand la fenêtre change
@@ -989,6 +1042,7 @@ const MSG_PAS_ANALYSE = "Aucune analyse disponible pour le moment.";
   const {data, live} = await chargerDonnees();
   DATA = data;
   normaliser(data);
+  rendreHypotheses();
   miseAJourDisposition();
   rendreMeta(live);
   rendreLegende();

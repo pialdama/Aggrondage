@@ -158,6 +158,33 @@ def parse_polls(csv_text: str) -> list[dict]:
     )
     for poll in result:
         poll["scores"].sort(key=lambda s: -s[2])
+
+    # Libellés des hypothèses : chaque variante est décrite par son écart avec
+    # l'hypothèse principale du même sondage (candidats entrés / sortis de la
+    # liste testée). Ce libellé est stocké dans data.json (champ « label ») et
+    # affiché tel quel par les pages ; la principale n'en a pas besoin.
+    par_sondage: dict[str, list[dict]] = {}
+    for poll in result:
+        par_sondage.setdefault(poll["id"], []).append(poll)
+    for groupe in par_sondage.values():
+        ref = next((p for p in groupe if p.get("principale")), None)
+        for poll in groupe:
+            poll["label"] = ""
+            if poll is ref or ref is None:
+                continue
+            noms_ref = {c[0] for c in ref["scores"]}
+            noms = {c[0] for c in poll["scores"]}
+            entrees = sorted(noms - noms_ref)
+            sorties = sorted(noms_ref - noms)
+            parties = []
+            if entrees:
+                parties.append("avec " + ", ".join(entrees[:2])
+                               + (f" (+{len(entrees) - 2})" if len(entrees) > 2 else ""))
+            if sorties:
+                parties.append("sans " + ", ".join(sorties[:2])
+                               + (f" (+{len(sorties) - 2})" if len(sorties) > 2 else ""))
+            if parties:
+                poll["label"] = " · ".join(parties)
     return result
 
 
@@ -224,7 +251,7 @@ PROMPT_ANALYSE = """Tu es analyste en sondages d'opinion. Tu rédiges une analys
 grand public, d'environ 500 mots, à partir EXCLUSIVEMENT des données ci-dessous, puis tu
 la traduis en anglais. Tu réponds UNIQUEMENT avec un objet JSON valide, sans aucun texte
 autour, de la forme exacte :
-{{"fr": "<analyse en français>", "en": "<traduction anglaise>"}}
+{"fr": "<analyse en français>", "en": "<traduction anglaise>"}
 
 Règles impératives :
 - Les « faits vérifiés » (classement, pourcentages, évolutions) ont été calculés automatiquement
