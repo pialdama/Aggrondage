@@ -92,8 +92,10 @@
   .degres button.actif { background: var(--accent); color: #fff; font-weight: 600; }
   html[data-theme="sombre"] .degres button.actif { color: #0f141b; }
   .degres button:hover:not(.actif) { background: var(--accent-soft); }
-  /* sélecteur d'hypothèses : puces cliquables */
-  .chips-hyp { display: flex; flex-wrap: wrap; gap: 7px; }
+  /* sélecteur d'hypothèses : puces cliquables, sur leur propre ligne
+     (les libellés sont longs, le conteneur doit pouvoir revenir à la ligne) */
+  .hyp-ctl { flex: 1 1 100%; white-space: normal; align-items: center; }
+  .chips-hyp { display: inline-flex; flex-wrap: wrap; gap: 7px; vertical-align: middle; }
   .chips-hyp button { background: var(--card); border: 1px solid var(--line);
                       border-radius: 999px; padding: 4px 13px; cursor: pointer;
                       font-size: 12.5px; color: var(--muted); font-family: inherit;
@@ -226,7 +228,7 @@
       <input type="checkbox" id="ic" checked>
       Trend interval
     </label>
-    <div class="loess-ctl" title="Show all polls (all candidate lists combined), only each poll's main hypothesis, or one specific variant. Applies to the chart, the distribution, the legend and the detail block.">
+    <div class="loess-ctl hyp-ctl" title="Show all polls (all candidate lists combined), only each poll's main hypothesis, or one specific variant. Applies to the chart, the distribution, the legend and the detail block.">
       Hypothesis
       <span class="chips-hyp" id="hypChips" role="group" aria-label="Hypothesis choice"></span>
     </div>
