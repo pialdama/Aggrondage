@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aggrondage 2027 — Sondages présidentielle 2027, tendance LOESS</title>
 <!-- ===================== Référencement (SEO) ===================== -->
@@ -26,113 +29,124 @@
 <meta name="google-site-verification" content="COLLER_ICI_VOTRE_CODE_VERIFICATION">
 <style>
   :root {
-    --bg: #f7f8fa; --card: #ffffff; --ink: #16202e; --muted: #5b6b7f;
-    --line: #dfe4ea; --accent: #12376e;
+    --bg: #f2f4f8; --card: #ffffff; --ink: #131c29; --muted: #5b6b7f;
+    --line: #e3e8ef; --accent: #12376e; --accent-soft: #e8eef8;
+    --ok: #177245; --ko: #b3261e;
     /* couleurs du graphique, lues par le JS pour le rendu SVG */
     --grille: #eceff3; --grille-forte: #b8c2cc; --axe: #9aa7b5;
-    --ombre: rgba(22,32,46,.14);
-    font-family: "Marianne", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --ombre: rgba(19,28,41,.10);
+    --r: 14px;
+    font-family: "Inter", "Marianne", "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   /* thème sombre : appliqué par le bouton, sinon suit la préférence système */
   html[data-theme="sombre"] {
-    --bg: #10151c; --card: #1a212b; --ink: #e8edf3; --muted: #9aa8b8;
-    --line: #2c3644; --accent: #8db4e8;
+    --bg: #0f141b; --card: #171e28; --ink: #e8edf3; --muted: #97a5b6;
+    --line: #263140; --accent: #8db4e8; --accent-soft: #1d2a3d;
     --grille: #232d3a; --grille-forte: #3a4655; --axe: #57657a;
-    --ombre: rgba(0,0,0,.55);
+    --ombre: rgba(0,0,0,.5);
   }
   html[data-theme="clair"] { --accent: #12376e; }
-  .theme-btn { background: var(--card); border: 1px solid var(--line);
-               border-radius: 999px; padding: 4px 12px; cursor: pointer;
-               font-size: 13px; color: var(--ink); margin-left: 12px; vertical-align: middle; }
-  .theme-btn:hover { border-color: var(--muted); }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; }
-  main, header, footer { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-  header { padding-top: 28px; }
-  h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: .2px; }
-  .sous { margin: 0 0 14px; color: var(--muted); }
-  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px;
+         -webkit-font-smoothing: antialiased; }
+  main, header, footer { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 34px; }
+  h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -.4px; font-weight: 800; }
+  h1 .theme-btn, h1 a.theme-btn { font-size: 13px; vertical-align: middle; }
+  .sous { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  .meta { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; gap: 8px;
+          padding: 10px 0; margin-bottom: 4px;
+          background: color-mix(in srgb, var(--bg) 88%, transparent);
+          backdrop-filter: blur(6px); }
   .chip { background: var(--card); border: 1px solid var(--line); border-radius: 999px;
-          padding: 3px 12px; font-size: 12.5px; color: var(--muted); }
-  .chip b { color: var(--ink); font-weight: 600; }
-  .source { font-size: 12.5px; color: var(--muted); margin: 0 0 18px; }
+          padding: 4px 13px; font-size: 12.5px; color: var(--muted);
+          box-shadow: 0 1px 2px var(--ombre); }
+  .chip b { color: var(--ink); font-weight: 650; }
+  .source { font-size: 12.5px; color: var(--muted); margin: 0 0 22px; }
   .source a { color: var(--accent); }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-           padding: 16px 18px; margin-bottom: 16px; }
-  .controles { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center;
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+           padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 1px 3px var(--ombre); }
+  .controles { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center;
                justify-content: space-between; }
-  .legende { display: flex; flex-wrap: wrap; gap: 6px; }
-  .legende button { display: flex; align-items: center; gap: 6px; background: none;
-                    border: 1px solid transparent; border-radius: 8px; padding: 3px 9px;
-                    cursor: pointer; font-size: 12.5px; color: var(--ink); }
+  /* légende compacte : une rangée de puces sous le graphique */
+  .legende { display: flex; flex-wrap: wrap; gap: 4px 4px; }
+  .legende button { display: inline-flex; align-items: center; gap: 6px; background: none;
+                    border: 1px solid transparent; border-radius: 999px; padding: 2px 8px;
+                    cursor: pointer; font-size: 12px; color: var(--ink);
+                    transition: background .15s, opacity .15s; }
   .legende button.off { opacity: .38; }
-  .legende button:hover { border-color: var(--line); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
-  .trend { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .up { color: #177245; } .down { color: #b3261e; }
+  .legende button:hover { background: var(--accent-soft); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .trend { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  .up { color: var(--ok); } .down { color: var(--ko); }
   .loess-ctl { display: flex; align-items: center; gap: 8px; font-size: 12.5px;
                color: var(--muted); white-space: nowrap; }
-  .loess-ctl input { width: 150px; }
-  .loess-ctl b { color: var(--ink); }
-  .loess-ctl input[type="checkbox"] { accent-color: var(--accent); }
-  .loess-ctl select { font: inherit; color: var(--ink); background: var(--card);
-                      border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
-  .degres { display: inline-flex; border: 1px solid var(--line); border-radius: 8px;
-            overflow: hidden; }
-  .degres button { background: none; border: none; padding: 3px 11px; cursor: pointer;
+  .loess-ctl input[type="range"] { width: 140px; accent-color: var(--accent); }
+  .loess-ctl b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .loess-ctl input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; }
+  .degres { display: inline-flex; border: 1px solid var(--line); border-radius: 9px;
+            overflow: hidden; background: var(--bg); }
+  .degres button { background: none; border: none; padding: 4px 12px; cursor: pointer;
                    font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .degres button + button { border-left: 1px solid var(--line); }
   .degres button.actif { background: var(--accent); color: #fff; font-weight: 600; }
-  .degres button:hover:not(.actif) { background: #eef1f5; }
-  .chartwrap { position: relative; background: var(--card); border: 1px solid var(--line);
-               border-radius: 12px; padding: 10px 8px 4px; }
-  .titre-graphique { margin: 0 10px 6px; font-size: 17px; font-weight: 700;
-                     color: #16202e; letter-spacing: .2px; }   /* graphique toujours clair */
+  html[data-theme="sombre"] .degres button.actif { color: #0f141b; }
+  .degres button:hover:not(.actif) { background: var(--accent-soft); }
+  /* sélecteur d'hypothèses : puces cliquables */
+  .chips-hyp { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chips-hyp button { background: var(--card); border: 1px solid var(--line);
+                      border-radius: 999px; padding: 4px 13px; cursor: pointer;
+                      font-size: 12.5px; color: var(--muted); font-family: inherit;
+                      transition: all .15s; }
+  .chips-hyp button:hover { border-color: var(--accent); color: var(--ink); }
+  .chips-hyp button.actif { background: var(--accent); border-color: var(--accent);
+                            color: #fff; font-weight: 600; }
+  html[data-theme="sombre"] .chips-hyp button.actif { color: #0f141b; }
+  .chartwrap { position: relative; background: #ffffff; border: 1px solid var(--line);
+               border-radius: var(--r); padding: 12px 10px 8px;
+               box-shadow: 0 1px 3px var(--ombre); }
+  /* mise en avant au survol de la légende : les autres courbes s'estompent */
+  #chart g[data-nom] { transition: opacity .2s; }
+  #chart.compare g[data-nom]:not(.focus) { opacity: .16; }
+  .titre-graphique { margin: 2px 10px 8px; font-size: 17px; font-weight: 700;
+                     color: #16202e; letter-spacing: .1px; }   /* graphique toujours clair */
   .titre-bloc { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline;
                 justify-content: space-between; margin-bottom: 4px; }
-  .titre-bloc h2 { margin: 0; font-size: 16px; }
+  .titre-bloc h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.2px; }
   .info-sondage { font-size: 13px; color: var(--muted); }
   .info-sondage b { color: var(--ink); }
   .slider-sondage { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
   .slider-sondage input { flex: 1; accent-color: var(--accent); }
   .libelle-curseur { font-size: 12.5px; color: var(--muted); white-space: nowrap;
                      font-variant-numeric: tabular-nums; }
-  .btn-curseur { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
-                 width: 34px; height: 28px; cursor: pointer; font-size: 14px;
-                 color: var(--ink); line-height: 1; flex: 0 0 auto; }
-  .btn-curseur:hover:not(:disabled) { border-color: var(--muted); }
+  .btn-curseur { background: var(--card); border: 1px solid var(--line); border-radius: 9px;
+                 width: 36px; height: 30px; cursor: pointer; font-size: 14px;
+                 color: var(--ink); line-height: 1; flex: 0 0 auto; transition: border-color .15s; }
+  .btn-curseur:hover:not(:disabled) { border-color: var(--accent); }
   .btn-curseur:disabled { opacity: .35; cursor: default; }
   svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
-  #tooltip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line);
-             border-radius: 10px; box-shadow: 0 8px 24px var(--ombre);
-             padding: 10px 12px; font-size: 12.5px; min-width: 170px; max-width: calc(100vw - 44px);
+  #tooltip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+             border-radius: 12px; box-shadow: 0 10px 30px var(--ombre), 0 2px 6px var(--ombre);
+             padding: 11px 13px; font-size: 12.5px; min-width: 180px; max-width: calc(100vw - 44px);
              display: none; z-index: 5; }
   #tooltip h3 { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
-  #tooltip .row { display: flex; justify-content: space-between; gap: 14px; padding: 1px 0; }
-  #tooltip .row span:last-child { font-variant-numeric: tabular-nums; }
+  #tooltip .row { display: flex; justify-content: space-between; gap: 14px; padding: 1.5px 0; }
+  #tooltip .row span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
   #tooltip h4 { margin: 6px 0 3px; font-size: 12px; color: var(--ink); font-weight: 600; }
   #tooltip .sep { border-top: 1px solid var(--line); margin: 6px 0; }
-  .note { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin: 0 0 20px; }
-  .analyse { font-size: 14px; line-height: 1.65; }
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin: 0 0 20px; }
+  .analyse { font-size: 14px; line-height: 1.7; }
   .analyse p { margin: 0 0 10px; }
   .analyse h1, .analyse h2, .analyse h3 { font-size: 14px; margin: 12px 0 4px; color: var(--ink); }
   .analyse ul { margin: 0 0 10px; padding-left: 20px; }
   .analyse + .note { margin-top: 10px; }
-  footer { padding-bottom: 34px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  footer { padding-bottom: 36px; font-size: 12px; color: var(--muted); line-height: 1.6; }
   footer a { color: var(--accent); }
-  @media (max-width: 640px) {
-    header, main, footer { padding: 0 12px; }
-    header { padding-top: 20px; }
-    h1 { font-size: 20px; }
-    .loess-ctl input { width: 104px; }
-    .degres button { padding: 3px 9px; }
-    .legende button { font-size: 12px; padding: 2px 7px; }
-  }
   .text { fill: var(--muted); }   /* la taille de police vient de la disposition SVG */
   /* section d'explications déroulante */
-  details.explications { margin: 0 0 16px; background: var(--card);
-                         border: 1px solid var(--line); border-radius: 12px;
-                         padding: 10px 18px; }
+  details.explications { margin: 0 0 18px; background: var(--card);
+                         border: 1px solid var(--line); border-radius: var(--r);
+                         padding: 12px 20px; box-shadow: 0 1px 3px var(--ombre); }
   details.explications summary { cursor: pointer; font-size: 13.5px;
                                  color: var(--accent); font-weight: 600; }
   details.explications[open] summary { margin-bottom: 8px; }
@@ -143,6 +157,23 @@
   #moustaches { background: #ffffff; border-radius: 8px; }
   /* distribution théorique : fond clair permanent, mêmes raisons */
   #bloc-distribution svg { background: #ffffff; border-radius: 8px; }
+  .theme-btn { background: var(--card); border: 1px solid var(--line);
+               border-radius: 999px; padding: 4px 12px; cursor: pointer;
+               font-size: 13px; color: var(--ink); margin-left: 12px;
+               text-decoration: none; display: inline-block; transition: border-color .15s; }
+  .theme-btn:hover { border-color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+  @media (max-width: 640px) {
+    header, main, footer { padding: 0 12px; }
+    header { padding-top: 22px; }
+    h1 { font-size: 21px; }
+    .meta { position: static; backdrop-filter: none; }
+    .loess-ctl input[type="range"] { width: 104px; }
+    .degres button { padding: 3px 9px; }
+    .legende button { font-size: 12px; padding: 3px 8px; }
+  }
 </style>
 </head>
 <body>
@@ -162,6 +193,7 @@
     <svg id="chart" viewBox="0 0 960 540" role="img"
          aria-label="Intentions de vote au premier tour de la présidentielle 2027, avec tendance LOESS"></svg>
     <div id="tooltip"></div>
+    <div class="legende" id="legende" aria-label="Candidats affichés"></div>
   </section>
 
   <section class="panel" id="bloc-distribution">
@@ -194,15 +226,14 @@
       <input type="checkbox" id="ic" checked>
       Intervalle de la tendance
     </label>
-    <label class="loess-ctl" title="Afficher tous les sondages (toutes les listes de candidats confondues), uniquement l'hypothèse principale de chaque sondage, ou une variante précise. S'applique au graphique, à la distribution, à la légende et au bloc détail.">
+    <div class="loess-ctl" title="Afficher tous les sondages (toutes les listes de candidats confondues), uniquement l'hypothèse principale de chaque sondage, ou une variante précise. S'applique au graphique, à la distribution, à la légende et au bloc détail.">
       Hypothèse
-      <select id="hypothese"></select>
-    </label>
+      <span class="chips-hyp" id="hypChips" role="group" aria-label="Choix de l'hypothèse"></span>
+    </div>
     <label class="loess-ctl" title="Afficher les scores publiés de chaque sondage (petits points).">
       <input type="checkbox" id="points">
       Points des sondages
     </label>
-    <div class="legende" id="legende"></div>
   </section>
 
   <details class="explications">
@@ -548,25 +579,27 @@ function sondagesFiltres() {
 }
 
 function rendreHypotheses() {
-  const sel = document.getElementById("hypothese");
-  if (!sel) return;
-  sel.innerHTML = "";
+  const cont = document.getElementById("hypChips");
+  if (!cont) return;
+  cont.innerHTML = "";
   const nbConf = n => SONDAGES.filter(s => Number(s.configuration) === n).length;
-  const opts = [["toutes", "Toutes les hypothèses (" + SONDAGES.length + ")"],
-                ["principale", "Hypothèse principale (" +
+  const opts = [["toutes", "Toutes (" + SONDAGES.length + ")"],
+                ["principale", "Principale (" +
                   SONDAGES.filter(s => s.principale).length + ")"]];
   for (const n of HYPOTHESES) {
     /* libellé descriptif : celui de l'hypothèse la plus récente portant ce numéro */
     const p = [...SONDAGES].reverse().find(s => Number(s.configuration) === n && s.label);
-    opts.push([String(n), "Hypothèse " + n + (p ? " · " + p.label : "") +
+    opts.push([String(n), "Hyp. " + n + (p ? " · " + p.label : "") +
               " (" + nbConf(n) + ")"]);
   }
   for (const [v, l] of opts) {
-    const o = document.createElement("option");
-    o.value = v; o.textContent = l;
-    sel.appendChild(o);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.v = v;
+    b.textContent = l;
+    b.classList.toggle("actif", v === HYPOTHESE);
+    cont.appendChild(b);
   }
-  sel.value = HYPOTHESE;
 }
 
 /* Poids de fiabilité ∝ taille d'échantillon : la variance d'un pourcentage
@@ -634,7 +667,7 @@ function rendreGraphe() {
     const pts = seriesCandidat(c.nom);
     if (!pts.length) continue;
     const couleur = COULEURS[c.nom];
-    const g = el("g", {});
+    const g = el("g", {"data-nom": c.nom});   /* repéré par le survol de la légende */
     if (pts.length >= 2) {
       const courbe = courbeLogit(pts);
       /* bande d'intervalle de confiance de la tendance (dessinée d'abord, sous la courbe) */
@@ -839,6 +872,20 @@ function rendreLegende() {
       VISIBLES.has(c.nom) ? VISIBLES.delete(c.nom) : VISIBLES.add(c.nom);
       rendreLegende(); rendreGraphe();
     };
+    /* survol : seule la courbe du candidat reste pleinement visible.
+       Réservé aux appareils à pointeur (souris/trackpad) : sur tactile, le
+       « survol » se déclencherait au doigt et resterait bloqué. */
+    b.onmouseenter = () => {
+      if (!matchMedia("(hover: hover)").matches) return;
+      svg.classList.add("compare");
+      svg.querySelectorAll('g[data-nom]').forEach(g =>
+        g.classList.toggle("focus", g.dataset.nom === c.nom));
+    };
+    b.onmouseleave = () => {
+      if (!matchMedia("(hover: hover)").matches) return;
+      svg.classList.remove("compare");
+      svg.querySelectorAll('g.focus').forEach(g => g.classList.remove("focus"));
+    };
     cont.appendChild(b);
   }
 }
@@ -969,10 +1016,14 @@ document.getElementById("suiv").addEventListener("click", () => {
   if (INDEX_SONDAGE < sondagesFiltres().length - 1) { INDEX_SONDAGE++; rendreMoustaches(); }
 });
 
-/* sélecteur d'hypothèse : tous les blocs suivent le filtre choisi */
-document.getElementById("hypothese").addEventListener("change", ev => {
-  HYPOTHESE = ev.target.value;
+/* sélecteur d'hypothèse (puces) : tous les blocs suivent le filtre choisi */
+document.getElementById("hypChips").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-v]");
+  if (!b || b.classList.contains("actif")) return;
+  HYPOTHESE = b.dataset.v;
   INDEX_SONDAGE = 0;
+  document.querySelectorAll("#hypChips button").forEach(x =>
+    x.classList.toggle("actif", x === b));
   rendreGraphe(); rendreLegende(); rendreMoustaches();
 });
 
